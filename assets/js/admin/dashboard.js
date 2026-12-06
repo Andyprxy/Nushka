@@ -4,7 +4,9 @@ const samples=[
   {id:'DEMO-QUO-001',kind:'quotation',client:'Fictional Willow Studio',description:'Celebration lunch',quantity:12,unitPrice:240,date:'2026-12-04'}
 ];
 function demoRecords(){return JSON.parse(sessionStorage.getItem(demoKey('records')) || JSON.stringify(samples));}
-function amount(r){return Math.round(Number(r.quantity)*Number(r.unitPrice)*100)/100;}
+function recordItems(r){return Array.isArray(r.items)&&r.items.length?r.items:[r];}
+function lineAmount(item){return Math.round(Number(item.quantity)*Math.round(Number(item.unitPrice)*100))/100;}
+function amount(r){return recordItems(r).reduce((n,item)=>n+Math.round(lineAmount(item)*100),0)/100;}
 async function showWorkspace(){
   try{
     if(section==='settings'){
@@ -39,35 +41,9 @@ function listRecords(records){
   work.append(list);return list;
 }
 function preview(r){
-  const box=node('dialog',undefined,'sheet');
-  box.setAttribute('aria-label','Document preview');
+  const box=node('dialog',undefined,'sheet');box.setAttribute('aria-label','Document preview');
   const controls=node('div',undefined,'doc-actions');
-  controls.append(action('Print / save PDF',()=>window.print()),action('Close',()=>box.close()));
-  box.append(node('small',adminLive?'Nushka’s Rustic Table':'Fictional demonstration · Nushka’s Rustic Table'),node('h2',r.kind==='invoice'?'Invoice':'Quotation'),node('p',r.id+' · '+r.date),node('h3',r.client),node('p',r.description),node('p',r.quantity+' × '+currency.format(r.unitPrice)),node('h3','Total '+currency.format(amount(r))),controls);
-  document.body.append(box);box.onclose=()=>box.remove();box.showModal();
+  controls.append(action('Download PDF',()=>downloadRecord(r)),action('Print',()=>window.print()),action('Close',()=>box.close()));
+  box.append(controls,...paperPages(r));document.body.append(box);box.onclose=()=>box.remove();box.showModal();
 }
-function ledger(records,kind){
-  const create=action('New '+kind,()=>editRecord(kind));work.append(create);
-  listRecords(records.filter(r=>r.kind===kind).reverse());
-}
-function editRecord(kind){
-  const box=node('dialog'),f=node('form');
-  box.setAttribute('aria-label','New '+kind);
-  f.innerHTML='<label>Client name<input name="client" maxlength="90" required></label><label>Description<textarea name="description" maxlength="500" required></textarea></label><div class="pair"><label>Quantity<input name="quantity" type="number" value="1" min="1" max="10000" required></label><label>Unit price (R)<input name="unitPrice" type="number" step=".01" min="0" max="9999999" required></label></div><label>Document date<input type="date" name="date" required></label><button class="btn">Save document</button><p role="status"></p>';
-  f.date.value=new Intl.DateTimeFormat('sv-SE',{timeZone:'Africa/Johannesburg'}).format(new Date());
-  box.append(node('h2','New '+kind),node('p',adminLive?'Enter document details.':'Use fictional client details.'),f,action('Cancel',()=>box.close()));
-  document.body.append(box);box.onclose=()=>box.remove();box.showModal();
-  let requestId;
-  f.oninput=()=>{requestId=undefined;};
-  f.onsubmit=async e=>{
-    e.preventDefault();const b=f.querySelector('button');b.disabled=true;
-    try{
-      requestId = requestId || newSubmissionId();
-      const record={...Object.fromEntries(new FormData(f)),kind,submissionId:requestId};
-      record.quantity=Number(record.quantity);record.unitPrice=Number(record.unitPrice);
-      if(adminLive)await api.request('records',{method:'POST',body:record,csrf:session.csrf});
-      else{const records=demoRecords();records.push({...record,id:'DEMO-'+(kind==='invoice'?'INV':'QUO')+'-'+requestId.slice(0,8)});sessionStorage.setItem(demoKey('records'),JSON.stringify(records));}
-      box.close();await openWorkspace();
-    }catch(error){f.querySelector('[role=status]').textContent=error.message;}finally{b.disabled=false;}
-  };
-}
+function ledger(records,kind){documentStudio(kind);}
