@@ -1,0 +1,1 @@
+@media(prefers-reduced-motion:no-preference){main{animation:arrive .4s ease-out}.card img,.btn{transition:filter .2s,background .2s}.card:hover img{filter:brightness(1.07)}@keyframes arrive{from{opacity:.3;transform:translateY(5px)}to{opacity:1;transform:none}}}

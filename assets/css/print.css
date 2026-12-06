@@ -1,0 +1,2 @@
+@page{size:A4;margin:18mm}
+@media print{body:has(.sheet[open])>*:not(.sheet){display:none}.sheet[open]{position:static;max-width:none;max-height:none;overflow:visible;width:100%;border:0;padding:0;background:white;color:black}.sheet::backdrop{background:white}.doc-actions{display:none}}
