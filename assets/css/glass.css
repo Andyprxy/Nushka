@@ -1,8 +1,8 @@
 :root{--paper:#f6f4ef;--ink:#1e322a;--glass:blur(22px) saturate(145%);--sans: -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
 body{background:radial-gradient(ellipse at 85% 45%,#e8eddf,transparent 48%),var(--paper)}
-header{position:relative;z-index:5;margin:14px max(3vw,calc((100vw - 1500px)/2));min-height:68px;padding:8px 17px 8px 12px;gap:20px;border-radius:38px;background:rgba(252,253,247,.83);border:1px solid #fff;box-shadow:0 6px 25px #243a3020,inset 0 1px 1px #fff;backdrop-filter:var(--glass);-webkit-backdrop-filter:var(--glass)}
+header{position:sticky;top:10px;z-index:5;margin:14px max(3vw,calc((100vw - 1500px)/2));min-height:68px;padding:8px 17px 8px 12px;gap:20px;border-radius:38px;background:rgba(250,252,245,.69);border:1px solid #fff;box-shadow:0 6px 25px #243a3020,inset 0 1px 1px #fff;backdrop-filter:var(--glass);-webkit-backdrop-filter:var(--glass)}
 header .brand img{width:44px;height:44px}header .brand strong{font-size:24px}header .brand b{font-size:8px}header nav{margin-left:auto}.staff-icon{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:50%;background:#69735e1a;border:1px solid #77886f44}
-body[data-page=""] header{position:absolute;top:0;left:0;right:0;color:#fff;background:linear-gradient(125deg,#23372fc2,#1a302f7a);border-color:#ffffff55;box-shadow:0 6px 30px #0003,inset 0 1px 0 #fff5}
+body[data-page=""] header{color:#fff;background:linear-gradient(125deg,#16362aca,#19382a9c);border-color:#ffffff55;box-shadow:0 6px 30px #0003,inset 0 1px 0 #fff5}
 body[data-page=""] header .btn,.glass-button{background:linear-gradient(155deg,#ffffff40,#ffffff17);border:1px solid #ffffff66;color:white;box-shadow:inset 0 1px #ffffff40;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 body[data-page=""] .staff-icon,body[data-page=""] .toggle{color:white;background:#ffffff18;border-color:#ffffff60}
 .immersive{position:relative;isolation:isolate;display:flex;align-items:flex-end;min-height:100vh;min-height:100svh;padding-top:145px;padding-bottom:clamp(75px,8vh,125px);color:#fff;background:#26372a}
@@ -18,3 +18,13 @@ body[data-page=""] .staff-icon,body[data-page=""] .toggle{color:white;background
 @media(max-width:960px){header{gap:10px;min-height:64px}header nav{order:4;margin:0;padding:10px 14px}.hero-picker{bottom:18px}.immersive{padding-bottom:94px}}
 @media(max-width:720px){.discovery-grid{grid-template-columns:1fr}.discovery-card{height:360px}.discovery-card>div{max-width:460px}.sectionhead,.visit-band{align-items:flex-start;flex-direction:column}.occasion{min-height:460px;align-items:flex-end;padding:14px}.occasion-copy{width:100%;max-width:none}.hero-front h1{font-size:clamp(72px,16vw,115px)}.hero-picker{right:5vw}.photo-label{font-size:11px}header .brand{gap:7px}header .brand strong{font-size:21px}.immersive .actions{gap:9px}.glass-button,.btn.cream{font-size:13px;padding:12px 16px}.intro{padding-top:20px}.hero-shade{background:linear-gradient(0deg,#071711e8 0%,#0b1912a3 40%,transparent 87%)}}
 @media(prefers-reduced-motion:reduce){.discovery-card>img{transition:none}.reel-track{animation-play-state:paused}}
+
+/* Share the hero and ribbon's first grid cell so the photograph reaches the top. */
+body[data-page=""]{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto}
+body[data-page=""]>header,body[data-page=""]>main{grid-area:1 / 1}
+body[data-page=""]>header{align-self:start;margin-top:10px;margin-bottom:0}
+body[data-page=""]>footer{grid-row:2}
+html{scroll-padding-top:100px}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  body>header{background:#f4f5ef}body[data-page=""]>header{background:#223d32}
+}

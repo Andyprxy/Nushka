@@ -16,3 +16,5 @@ Set environment to live and enable the relevant feature only after testing its b
 
 ## Document studio
 New invoice and quotation requests include items (an array of description, quantity and unitPrice), due (optional YYYY-MM-DD) and status (Draft or Issued). Validate each line, calculate the sum of rounded line totals, and persist the whole array. Legacy records containing one line at the top level continue to render. The new client also sends a combined description for search and lists. Treat its provisional id as a draft identifier. Respond to a successful live save with JSON containing the authoritative id so the editor can immediately download the saved reference. Configure the backend for this extended schema before enabling live staff access.
+
+The optional address field is a multiline string (up to 200 characters). Store and return it for the prepared-for block on invoices and quotations. Existing records without it render with the client name only.

@@ -20,3 +20,9 @@ nav{display:flex;align-items:center;gap:clamp(14px,2vw,34px);font-size:14px}nav 
 .underline{display:inline-block;border-bottom:1px solid #8a917e;padding-block:3px;font-size:14px;font-weight:600}.underline span{margin-left:6px}
 .section{padding-block:clamp(42px,5vw,85px);border-top:1px solid var(--line)}.section>.eyebrow{margin-bottom:10px}.section>.btn{margin-top:12px}
 footer{background:var(--ink);color:var(--paper)}.foot{padding-block:42px;display:flex;align-items:flex-start;gap:40px;justify-content:space-between}.foot p{color:#d2d8c9;margin:12px 0 0;font-size:14px}.foot nav{flex-wrap:wrap;max-width:470px;gap:12px 24px}
+
+/* Frame the original crest and give its wordmark a clearer hierarchy at small sizes. */
+body .brand img{width:52px;height:52px;padding:2px;border:1px solid #baa270;background:#211f1a;box-shadow:0 0 0 2px #e2c78930;object-fit:contain}
+body .brand strong{font-family:Georgia,serif;font-size:28px;letter-spacing:-.055em;line-height:.96}
+body .brand b{font-size:9px;letter-spacing:.22em;margin-top:5px}
+@media(max-width:480px){body .brand img{width:45px;height:45px}}
