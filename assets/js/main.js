@@ -1,48 +1,43 @@
-const slider = document.querySelector('[data-slider]');
-if (slider) {
-  const slides = [['hero/garden-pods-at-dusk','Garden pods at dusk'],['venue/tree-lined-walkway','The tree-lined garden path'],['food/bistro-table','Lunch at the bistro']];
-  let index = 0;
-  slider.querySelectorAll('[data-slide]').forEach(button => button.onclick = () => {
-    index = (index + Number(button.dataset.slide) + slides.length) % slides.length;
-    const [path, caption] = slides[index];
-    slider.querySelector('img').src = api.url('assets/images/'+path+'.webp');
-    slider.querySelector('img').alt = caption;
-    slider.querySelector('[data-caption]').textContent = caption;
-    slider.querySelector('[data-count]').textContent = '0'+(index+1)+' / 03';
+const ribbon = document.querySelector('.ribbon');
+const menu = document.querySelector('.menu-toggle');
+if (menu) {
+  document.documentElement.classList.add('nav-ready');
+  const setOpen = open => {
+    ribbon.classList.toggle('menu-open', open);
+    menu.setAttribute('aria-expanded', String(open));
+  };
+  ribbon.querySelector(".main-nav")?.addEventListener("click", event => {
+    if (event.target.closest("a")) setOpen(false);
   });
-}
-function makeFilters(root, categories, show) {
-  const bar = document.createElement('div');
-  bar.className = 'filters';
-  ['All', ...new Set(categories)].forEach(label => {
-    const button = document.createElement('button');
-    button.textContent = label;
-    button.setAttribute('aria-pressed',label === 'All');
-    button.onclick = () => {
-      bar.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === button));
-      show(label);
-    };
-    bar.append(button);
+  menu.addEventListener('click', () => setOpen(menu.getAttribute('aria-expanded') !== 'true'));
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && ribbon.classList.contains('menu-open')) {
+      setOpen(false);
+      menu.focus();
+    }
   });
-  root.prepend(bar);
-  show('All');
+  document.addEventListener('click', e => {
+    if (!ribbon.contains(e.target)) setOpen(false);
+  });
+  matchMedia('(min-width:1180px)').addEventListener('change', () => setOpen(false));
 }
-const heroButtons=[...document.querySelectorAll('[data-photo]')];
-const labels=['Garden at dusk','Garden by day','The bistro table'];
-heroButtons.forEach((button,index)=>button.onclick=()=>{
-  const photo=document.querySelector('.hero-photo img');
-  photo.src=button.querySelector('img').src;photo.alt=button.querySelector('img').alt;
-  document.querySelector('.photo-label').textContent=labels[index];
-  heroButtons.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+const focusChoice = document.querySelector('#focus-choice');
+focusChoice?.addEventListener('change', () => {
+  for (const panel of document.querySelectorAll('[data-match]')) panel.hidden = panel.dataset.match !== focusChoice.value;
 });
-const motion=document.querySelector('[data-motion]');
-if(motion){
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  function setPaused(paused){
-    document.querySelector('.reel-track').style.animationPlayState=paused?'paused':'running';
-    motion.textContent=paused?'Play':'Pause';motion.setAttribute('aria-label',motion.textContent+' gallery animation');
+const workList = document.getElementById('work-list');
+if (workList) {
+  const kind = document.getElementById('case-kind'),
+    type = document.getElementById('case-type');
+  function filter() {
+    let count = 0;
+    for (const item of workList.children) {
+      item.hidden = kind.value !== 'All statuses' && item.dataset.kind !== kind.value || type.value !== 'All types' && item.dataset.case !== type.value;
+      if (!item.hidden) count++;
+    }
+    document.getElementById('work-count').textContent = count + ' project' + (count === 1 ? '' : 's');
+    document.getElementById('no-work').hidden = count > 0;
   }
-  setPaused(reduced.matches);
-  reduced.addListener(e=>setPaused(e.matches));
-  motion.onclick=()=>setPaused(motion.textContent==='Pause');
+  kind.addEventListener('change', filter);
+  type.addEventListener('change', filter);
 }
