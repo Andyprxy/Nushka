@@ -53,7 +53,7 @@ function paper(doc) {
   const heading = invoice ? "Billed to" : "Received from";
   return `<section class="sheet">
  <div class="paperhead row"><div class="row">${logo}<div><strong>${co.name}</strong><br>${co.email}<br>011 528 8073 · WhatsApp 079 913 8831</div></div><div class="doctype">${type}<sub>${esc(no)}</sub></div></div>
- <div class="billinfo"><div><small>${heading}</small><strong>${esc(recipient)}</strong><br>${esc(email)}<br>${esc(mobile)}</div><div><small>${type} details</small>Booking reference <b>${esc(b.ref)}</b><br>Issued ${date(at)}<br>${invoice ? "Payment due " + date(deadline) : "Payment reference " + esc(reference || "All verified payments")}</div></div>
+ <div class="billinfo"><div><small>${heading}</small><strong>${esc(recipient)}</strong><br>${esc(email)}<br>${esc(mobile)}</div><div><small>${type} details</small>Booking reference <b>${esc(b.ref)}</b><br>Issued ${date(at)}<br>${invoice ? "Payment due " + date(deadline) : "Payment reference " + esc(reference || "All recorded payments")}</div></div>
  <div class="row linehead"><span>Travel services</span> Amount (ZAR)</div>
  <div class="row service"><div><strong>${esc(description)}</strong><br>${range(b.date, b.p.nights)} · ${b.count} traveller${b.count === 1 ? "" : "s"} · ${b.p.nights} nights<br>${money(b.p.price)} × ${b.count}</div><b>${money(b.base)}</b></div>
  ${b.discount ? line("Group discount (" + b.p.discount + "%)", -b.discount) : ""}
@@ -61,11 +61,11 @@ function paper(doc) {
  <div class="totals">
  ${line("Booking total", b.total, "boldline")}
  ${line("Required deposit", b.deposit)}
- ${line("Verified payments, net", paid(b))}
+ ${line("Payments less refunds", paid(b))}
  ${line("Outstanding balance", due(b))}
  ${line(invoice ? "Amount due now" : "Payment received", amount ?? (invoice ? due(b) : paid(b)), "amount")}
  </div>
- ${tx ? `<div class="receiptline">${date(tx.date)} · ${esc(tx.method)} · ${esc(tx.reference)} · ${money(tx.amount)} verified</div>` : ""}
+ ${tx ? `<div class="receiptline">${date(tx.date)} · ${esc(tx.method)} · ${esc(tx.reference)} · ${money(tx.amount)} recorded</div>` : ""}
  <div class="billinfo paperfoot"><div><small>${type} notes</small><div class="multiline">${esc(notes || (invoice ? "Please use the booking reference for all payments." : "Thank you for your payment."))}</div></div><div><small>Payment information</small>Confirm banking details with the travel desk. Send proof via WhatsApp to 079 913 8831 with your booking reference.</div></div>
  <div class="bottomline">Afrika Dzonga Travel & Tours · Demonstration only · Do not pay</div>
  </section>`;
@@ -103,9 +103,9 @@ export function prepare(ref, type, render) {
   const db = read(),
     b = db.bookings.find((x) => x.ref === ref);
   const invoice = type === "Invoice",
-    verified = b.transactions.filter((t) => t.by && t.amount > 0).reverse();
-  if (!invoice && (!paid(b) || !verified.length))
-    throw Error("Verify a payment before issuing a receipt.");
+    recorded = b.transactions.filter((t) => t.by && t.amount > 0).reverse();
+  if (!invoice && (!paid(b) || !recorded.length))
+    throw Error("Record a payment before issuing a receipt.");
   const no = number(db, type),
     at = today();
   const editor = `<form id="editor">
@@ -120,10 +120,10 @@ export function prepare(ref, type, render) {
  ${f("amount", "Amount due now (ZAR)", "number", (due(b) / 100).toFixed(2), "required step=0.01 min=" + (due(b) ? "0.01" : "0") + " max=" + due(b) / 100)}
  <div class="actions">${paid(b) < b.deposit ? btn("Remaining deposit", "deposit", "textbutton") : ""}${btn("Full balance", "full", "textbutton")}</div>
  ${f("deadline", "Payment due date", "date", "", "")}`
-     : `<label>Verified transaction<select name="reference">${verified.map((t) => `<option value="${esc(t.reference)}">${esc(t.reference)} · ${money(t.amount)} · ${date(t.date)}</option>`).join("")}</select></label>`
+     : `<label>Recorded transaction<select name="reference">${recorded.map((t) => `<option value="${esc(t.reference)}">${esc(t.reference)} · ${money(t.amount)} · ${date(t.date)}</option>`).join("")}</select></label>`
  }
  <label>${type} notes<textarea rows="4" name="notes" maxlength="320" placeholder="Terms or a note for the customer"></textarea></label>
- <p>${invoice ? "The amount requested can be an instalment. Issuing an invoice does not change the booking balance." : "Receipts use verified transactions only."}</p>
+ <p>${invoice ? "The amount requested can be an instalment. Issuing an invoice does not change the booking balance." : "Receipts use recorded transactions only."}</p>
  <div role="alert"></div></form>`;
   mount(
     "Prepare " + type.toLowerCase() + " · " + no,
@@ -142,7 +142,7 @@ export function prepare(ref, type, render) {
       b,
       amount: invoice
         ? Math.round(Number(data.amount) * 100)
-        : verified.find((t) => t.reference === data.reference).amount,
+        : recorded.find((t) => t.reference === data.reference).amount,
     };
   };
   const preview = () => {

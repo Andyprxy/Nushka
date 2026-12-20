@@ -118,6 +118,13 @@ export function read() {
   }
   for (const b of db.bookings)
     if (b.status === "Awaiting payment") b.status = "Pending";
+  // Restore previously funded bookings without posting old uncounted entries.
+  for (const b of db.bookings) {
+    if (b.status === "Pending" && funded(b) && hasRoom(db, b)) {
+      b.status = "Confirmed";
+      b.available = true;
+    }
+  }
   for (const p of db.packages)
     p.dates = db.departures
       .filter((x) => x.id === p.id)
@@ -165,91 +172,91 @@ export function seats(db, id, date, except = "") {
     )
     .reduce((n, b) => n + b.count, 0);
 }
+
+export const funded = (b) => b.deposit > 0 && paid(b) >= b.deposit;
+export const customer = (b) => active(b) && funded(b);
+function hasRoom(db, b) {
+  const dep = db.departures.find((x) => x.id === b.p.id && x.date === b.date);
+  return dep && seats(db, b.p.id, b.date, b.ref) + b.count <= dep.capacity;
+}
+function reconcile(db, b) {
+  const confirm = funded(b);
+  if (confirm && !hasRoom(db, b))
+    throw Error(
+      "Not enough scheduled seats. Review this departure in Overview before continuing.",
+    );
+  b.status = confirm ? "Confirmed" : "Pending";
+  b.available = confirm;
+}
 export function amend(db, b, d) {
-  if (!["Confirmed", "Pending"].includes(d.status))
-    throw Error("Choose Pending or Confirmed.");
-  if (["Completed", "Cancelled", "Declined"].includes(b.status))
+  if (!["Confirmed", "Pending"].includes(b.status))
     throw Error("Closed booking");
-  const q = price(b.p, +d.count, +d.rooms);
-  if (
-    (b.date !== d.date &&
-      !db.departures.some((x) => x.id === b.p.id && x.date === d.date)) ||
-    q.total < paid(b)
-  )
-    throw Error("Check year or issue a refund first.");
-  if (
-    d.status === "Completed" &&
-    (b.status !== "Confirmed" || q.total !== paid(b))
-  )
-    throw Error("Complete only fully paid, confirmed bookings.");
-  if (["Confirmed", "Completed"].includes(d.status)) {
-    const dep = db.departures.find((x) => x.id === b.p.id && x.date === d.date);
-    if (
-      !dep ||
-      !d.available ||
-      seats(db, b.p.id, d.date, b.ref) + Number(d.count) > dep.capacity
-    )
-      throw Error("Confirm availability and check the scheduled capacity.");
-    if (!q.deposit || paid(b) < q.deposit)
-      throw Error("Verify the required deposit first.");
-  }
-  if (["Cancelled", "Declined"].includes(d.status) && paid(b))
-    throw Error("Resolve verified funds before closing.");
+  const changes = {
+    count: Number(d.count),
+    rooms: Number(d.rooms),
+    date: d.date,
+    internal: d.internal,
+  };
+  const q = price(b.p, changes.count, changes.rooms);
+  if (!db.departures.some((x) => x.id === b.p.id && x.date === d.date))
+    throw Error("Select a scheduled departure.");
+  if (q.total < paid(b))
+    throw Error("Issue a refund before reducing this booking.");
+  const next = { ...b, ...q, ...changes };
+  reconcile(db, next);
   b.history.push({
     by: db.operator,
     at: now(),
     before: [b.status, b.date, b.count, b.rooms, b.total, b.internal],
-    after: d,
+    after: { ...changes, status: next.status },
   });
-  Object.assign(b, q, {
-    status: d.status,
-    date: d.date,
-    count: +d.count,
-    rooms: +d.rooms,
-    available: !!d.available,
-    internal: d.internal,
-  });
+  Object.assign(b, next);
 }
 export function transaction(db, b, d) {
-  const existing = b.transactions.find((t) => t.reference === d.reference);
-  if (d.verify) {
-    if (!existing || existing.by)
-      throw Error("Payment unavailable or already verified");
-    if (
-      existing.amount > due(b) ||
-      paid(b) + existing.amount < 0 ||
-      ["Cancelled", "Declined"].includes(b.status)
+  const reference = d.reference.trim();
+  const amount =
+    Math.round(Number(d.amount) * 100) * (d.method === "Refund" ? -1 : 1);
+  if (
+    !reference ||
+    !Number.isSafeInteger(amount) ||
+    !(Number(d.amount) > 0) ||
+    !amount ||
+    amount > due(b) ||
+    paid(b) + amount < 0 ||
+    !["Confirmed", "Pending"].includes(b.status) ||
+    !d.date ||
+    d.date > today()
+  )
+    throw Error("Check the payment date, amount and booking balance.");
+  if (
+    db.bookings.some((x) =>
+      x.transactions.some(
+        (t) => t.reference.trim().toLowerCase() === reference.toLowerCase(),
+      ),
     )
-      throw Error("Invalid payment amount or status");
-    Object.assign(existing, { by: db.operator, verified: now() });
-    if (paid(b) < b.deposit && active(b)) {
-      b.status = "Pending";
-      b.available = false;
-    }
-  } else {
-    const amount =
-      Math.round(+d.amount * 100) * (d.method === "Refund" ? -1 : 1);
-    if (
-      !Number.isSafeInteger(amount) ||
-      !amount ||
-      amount > due(b) ||
-      paid(b) + amount < 0 ||
-      ["Cancelled", "Declined"].includes(b.status)
-    )
-      throw Error("Check amount and status.");
-    if (
-      db.bookings.some((x) =>
-        x.transactions.some(
-          (t) => t.reference.toLowerCase() === d.reference.toLowerCase(),
-        ),
-      )
-    )
-      throw Error("Payment reference already recorded.");
-    b.transactions.push({
-      ...d,
-      amount,
-      recorded: now(),
-      operator: db.operator,
+  )
+    throw Error("Payment reference already recorded.");
+  const recorded = now();
+  const entry = {
+    balanceAfter: due(b) - amount,
+    reference,
+    amount,
+    method: d.method,
+    date: d.date,
+    notes: d.notes,
+    recorded,
+    operator: db.operator,
+    by: db.operator,
+  };
+  const next = { ...b, transactions: [...b.transactions, entry] };
+  reconcile(db, next);
+  if (next.status !== b.status)
+    b.history.push({
+      by: db.operator,
+      at: recorded,
+      reference,
+      before: b.status,
+      after: next.status,
     });
-  }
+  Object.assign(b, next);
 }

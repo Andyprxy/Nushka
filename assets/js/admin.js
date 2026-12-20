@@ -8,6 +8,7 @@ import {
   amend,
   transaction,
   active,
+  customer,
   seats,
 } from "./store.js";
 import {
@@ -40,11 +41,7 @@ function start() {
     invoices: ["Invoices & receipts", "document"],
   };
   const previous = sitePath.split("/")[2] || "";
-  const route = Object.hasOwn(pages, previous)
-    ? previous
-    : ["transport", "enquiries"].includes(previous)
-      ? "customers"
-      : "";
+  const route = Object.hasOwn(pages, previous) ? previous : "";
   const query = new URLSearchParams(location.search);
   const statuses = ["Pending", "Confirmed"];
   const displayStatus = (b) => (active(b) ? "Confirmed" : "Pending");
@@ -102,9 +99,54 @@ function start() {
         money(paid(b)),
         closed(b) ? "—" : money(due(b)),
         status(displayStatus(b)),
-        btn("Open", "view:" + b.ref),
+        paid(b) < b.deposit
+          ? btn("Record deposit", "pay:" + b.ref)
+          : btn("Open", "view:" + b.ref),
       ]),
     );
+  const last = (b) => b.transactions.findLast((t) => t.by);
+  const lastTime = (b) => {
+    const t = last(b);
+    return t?.recorded || t?.verified || t?.date || "";
+  };
+  const shortDate = (iso) =>
+    new Date(iso + "T12:00:00Z").toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+  function ledger(b) {
+    let balance = b.total;
+    return (
+      b.transactions
+        .map((t) => {
+          if (t.by) balance -= t.amount;
+          const when = t.recorded || t.verified;
+          const timestamp = when
+            ? new Date(when).toLocaleString("en-GB", {
+                dateStyle: "medium",
+                timeStyle: "short",
+                timeZone: "Africa/Johannesburg",
+              }) + " SAST"
+            : shortDate(t.date);
+          return `<div class="ledger-entry"><div class="row"><strong>${t.by ? (t.amount < 0 ? "Refund" : "Payment") : "Previous entry · excluded"}</strong><b class="${t.amount < 0 ? "refund" : ""}">${t.amount < 0 ? "−" : "+"}${money(Math.abs(t.amount))}</b></div>
+      <div>${shortDate(t.date)} · ${esc(t.method)} · ${esc(t.reference)}</div>
+      ${t.notes ? "<p>" + esc(t.notes) + "</p>" : ""}<sub>Recorded by ${esc(t.operator || t.by || "Travel desk")} · ${timestamp}</sub>
+      <strong>Balance after entry · ${money(t.balanceAfter ?? balance)}</strong></div>`;
+        })
+        .reverse()
+        .join("") || "<p>No payments recorded.</p>"
+    );
+  }
+  function history(b) {
+    drawer(
+      "Payment history",
+      `<div class="scroll"><h3>${esc(b.name)}</h3><b>${b.ref}</b><p>${esc(b.p.name)} · ${range(b.date, b.p.nights)}</p>
+    <div class="balance">${progress(b)}<p>Required deposit · ${money(b.deposit)} · ${displayStatus(b)}</p></div>
+    <div class="actions">${btn(due(b) ? "Record payment" : "Record refund", "pay:" + b.ref, "blue")}${paid(b) > 0 ? btn("Receipt", "Receipt:" + b.ref) : ""}${btn("Booking", "view:" + b.ref)}</div>
+    <h3>Latest first</h3>${ledger(b)}</div>`,
+    );
+  }
   function render() {
     db = read();
     const all = db.bookings.filter((b) => !closed(b)),
@@ -120,8 +162,14 @@ function start() {
     };
     const modes = {
       bookings: ["All bookings", ...statuses],
-      customers: ["All customers", "Outstanding", "Fully paid", "Enquiries"],
-      payments: ["All payments", "Unverified", "Verified", "Refunds"],
+      customers: ["All customers", "Outstanding", "Fully paid"],
+      payments: [
+        "All payments",
+        "Outstanding",
+        "Fully paid",
+        "Partial deposits",
+        "Refunds",
+      ],
       invoices: ["All documents", "Invoices", "Receipts"],
     };
     const oldSearch = $("#search")?.value ?? "",
@@ -150,111 +198,70 @@ function start() {
       if (route === "bookings") {
         const list = rows.filter(
           (b) =>
-            (!query.has("ready") || (b.deposit && paid(b) >= b.deposit)) &&
             (!query.get("group") || group(b) === query.get("group")) &&
             (mode === "All bookings" || displayStatus(b) === mode),
         );
         n = list.length;
         results =
-          (query.get("group") || query.has("ready")
+          (query.get("group")
             ? '<a class="all" href="./admin/bookings/">Clear filters</a>'
             : "") + bookings(list);
       }
-      if (route === "customers") {
-        const list = rows.filter(
-          (b) =>
-            mode === "All customers" ||
-            (mode === "Fully paid" && !due(b)) ||
-            (mode === "Outstanding" && due(b) > 0),
-        );
-        const leads = db.requests.filter(
-          (r) =>
-            ["All customers", "Enquiries"].includes(mode) &&
-            matches(r, r.destination),
-        );
-        const archived =
-          mode === "All customers"
-            ? db.bookings.filter((b) => closed(b) && matches(b))
-            : [];
-        n = list.length + leads.length + archived.length;
-        results = table(
-          [
-            "Customer / Ref",
-            "Destination",
-            "Travel dates",
-            "Payment progress",
-            "Action",
-          ],
-          [
-            ...list.map((b) => [
-              open(b),
-              tripName(b),
-              range(b.date, b.p.nights),
-              progress(b),
-              due(b)
-                ? btn("Record payment", "pay:" + b.ref)
-                : btn("Receipt", "Receipt:" + b.ref),
-            ]),
-            ...archived.map((b) => [
-              esc(b.name) + "<sub>" + esc(b.ref) + "</sub>",
-              tripName(b),
-              range(b.date, b.p.nights),
-              "Archived · " + esc(b.status),
-              '<a href="mailto:' + encodeURIComponent(b.email) + '">Email</a>',
-            ]),
-            ...leads.map((r) => [
-              btn(esc(r.name) + "<sub>" + r.ref + "</sub>", "lead:" + r.ref),
-              esc(r.destination),
-              r.date,
-              r.kind === "transport" ? "Transport enquiry" : "Custom enquiry",
-              btn("Review", "lead:" + r.ref),
-            ]),
-          ],
-        );
-      }
-      if (route === "payments") {
-        const entries = all
-          .flatMap((b) => b.transactions.map((t, j) => ({ b, t, j })))
-          .filter(
-            ({ b, t }) =>
-              matches(b, t.reference, t.method, t.date) &&
-              (mode === "All payments" ||
-                (mode === "Verified" && t.by) ||
-                (mode === "Unverified" && !t.by) ||
-                (mode === "Refunds" && t.amount < 0)),
+      if (route === "customers" || route === "payments") {
+        const customers = route === "customers";
+        const list = all.filter((b) => {
+          if (customers && !customer(b)) return false;
+          if (
+            !customers &&
+            !term &&
+            !b.transactions.length &&
+            mode !== "Outstanding"
           )
-          .sort((a, b) =>
-            (b.t.recorded || b.t.date).localeCompare(a.t.recorded || a.t.date),
-          );
-        n = entries.length;
-        const suggestions = rows.filter((b) => !closed(b));
+            return false;
+          if (
+            !matches(
+              b,
+              ...b.transactions.flatMap((t) => [t.reference, t.date, t.method]),
+            )
+          )
+            return false;
+          if (mode === "Outstanding") return due(b) > 0;
+          if (mode === "Fully paid") return due(b) === 0;
+          if (mode === "Partial deposits") return !active(b) && paid(b) > 0;
+          if (mode === "Refunds")
+            return b.transactions.some((t) => t.by && t.amount < 0);
+          return true;
+        });
+        if (!customers)
+          list.sort((a, b) => lastTime(b).localeCompare(lastTime(a)));
+        n = list.length;
+        const legend = `<div class="paylegend"><span class="early">Under 30%</span><span class="middle">30–69%</span><span class="high">70–99%</span><span class="settled">Fully paid</span></div>`;
         results =
-          (term && suggestions.length
-            ? `<div class="suggest"><b>Matching bookings</b>${suggestions.map((b) => `<div class="row"><span>${esc(b.name)} · ${b.ref}<sub>${esc(b.p.name)} · ${range(b.date, b.p.nights)} · ${money(due(b))} due</sub></span>${btn("Record payment", "pay:" + b.ref, "secondary")}</div>`).join("")}</div>`
-            : "") +
+          legend +
           table(
             [
-              "Guest / Ref",
-              "Payment reference",
-              "Date",
-              "Amount",
-              "Verification",
-              "Action",
+              "Customer / Ref",
+              "Destination",
+              customers ? "Travel dates" : "Last recorded",
+              "Payment progress",
+              "Actions",
             ],
-            entries.map(({ b, t, j }) => [
-              open(b),
-              esc(t.reference) + "<sub>" + esc(t.method) + "</sub>",
-              t.date,
-              money(t.amount),
-              t.by
-                ? '<span class="badge Confirmed">Verified</span><sub>' +
-                  esc(t.by) +
-                  "</sub>"
-                : status("Unverified"),
-              t.by
-                ? btn("History", "view:" + b.ref)
-                : btn("Verify", "verify:" + j + ":" + b.ref),
-            ]),
+            list.map((b) => {
+              const t = last(b);
+              const record = t
+                ? `<strong>${t.amount < 0 ? "Refund " : ""}${money(Math.abs(t.amount))}</strong><sub>${shortDate(t.date)} · ${esc(t.method)}</sub><sub>${esc(t.reference)}</sub>`
+                : "No payment yet";
+              return [
+                open(b),
+                `<div class="tripcell">${tripName(b)}${customers ? "" : "<sub>" + range(b.date, b.p.nights) + "</sub>"}</div>`,
+                customers ? range(b.date, b.p.nights) : `<div>${record}</div>`,
+                progress(b) +
+                  (!customer(b)
+                    ? `<sub>${paid(b) < b.deposit ? money(b.deposit - paid(b)) + " to secure deposit" : "Check departure capacity"}</sub>`
+                    : ""),
+                `<div class="paylinks">${due(b) ? btn("Record payment", "pay:" + b.ref) : btn("Receipt", "Receipt:" + b.ref)}${btn(i("clock") + " History", "history:" + b.ref, "history-link")}</div>`,
+              ];
+            }),
           );
       }
       if (route === "invoices") {
@@ -318,11 +325,30 @@ function start() {
             ];
           }),
         )}</div>`;
+      if (db.requests.length)
+        $("#below").insertAdjacentHTML(
+          "beforeend",
+          `<div class="card list scheduled"><div class="tools"><h3>Travel enquiries</h3></div>${table(
+            ["Guest", "Request", "Date", "Progress", "Action"],
+            db.requests.map((r) => [
+              esc(r.name) + "<sub>" + r.ref + "</sub>",
+              esc(r.destination) +
+                " · " +
+                (r.kind === "transport" ? "Transport" : "Custom"),
+              r.date,
+              esc(r.status),
+              btn("Review", "lead:" + r.ref),
+            ]),
+          )}</div>`,
+        );
     }
   }
   function choose(op) {
     const eligible = db.bookings.filter(
-      (b) => !closed(b) && (op !== "Receipt" || paid(b) > 0),
+      (b) =>
+        !closed(b) &&
+        (route !== "customers" || customer(b)) &&
+        (op !== "Receipt" || paid(b) > 0),
     );
     drawer(
       op === "pay" ? "Record payment" : "Prepare " + op.toLowerCase(),
@@ -344,7 +370,7 @@ function start() {
           )
           .join("") ||
         "<p>No matching bookings." +
-          (op === "Receipt" ? " Receipts require a verified payment." : "") +
+          (op === "Receipt" ? " Receipts require a recorded payment." : "") +
           "</p>";
     };
     $("#pickSearch").oninput = show;
@@ -369,17 +395,11 @@ function start() {
   function view(ref) {
     db = read();
     const b = db.bookings.find((x) => x.ref === ref);
-    const history = b.transactions
-      .map(
-        (t, j) =>
-          `<p>${esc(t.reference)} · ${money(t.amount)} · ${t.date} · ${t.method}<br>${esc(t.notes)} ${t.by ? "Verified by " + esc(t.by) + " · " + t.verified : btn("Verify payment", "verify:" + j)}</p>`,
-      )
-      .join("");
+    const history = ledger(b);
     const info = `<h3>${esc(b.name)}</h3>${contact(b)}<h3>${esc(b.p.name)}</h3><p>${esc(b.stay)} · ${esc(b.notes)}</p>${status(displayStatus(b))} ${paymentStatus(b)}
  <div class="balance">${progress(b)}<p>${paid(b) >= b.deposit ? "Deposit secured · " + money(b.deposit) : money(b.deposit - paid(b)) + " still needed for the deposit"}</p></div>
  <div class="actions">${btn("Record payment", "pay:" + ref, "blue")}${btn("Invoice", "Invoice:" + ref)}${paid(b) > 0 ? btn("Receipt", "Receipt:" + ref) : ""}</div><h3>Payment history</h3>${history || "No payments"}<h3>Reservation</h3>`;
     const fields =
-      f("status", "Booking status", statuses, displayStatus(b)) +
       dateSelect(
         { ...b.p, dates: db.packages.find((p) => p.id === b.p.id)?.dates },
         "",
@@ -388,9 +408,7 @@ function start() {
       '<div class="two">' +
       f("count", "Travellers", "number", b.count, "required min=1 max=999") +
       f("rooms", "Private rooms", "number", b.rooms, "required min=0") +
-      '</div><label class="check"><input name="available" type="checkbox" ' +
-      (b.available ? "checked" : "") +
-      ">Availability confirmed for this party and date</label>" +
+      "</div><p>Confirmation follows the recorded deposit and the departure capacity automatically.</p>" +
       f("internal", "Internal notes", "text", b.internal, "") +
       "<details><summary>Amendment history</summary>" +
       b.history.map((h) => "<p>" + esc(JSON.stringify(h)) + "</p>").join("") +
@@ -418,6 +436,7 @@ function start() {
     const [op, key, source] = a.split(":"),
       b = db.bookings.find((x) => x.ref === key);
     try {
+      if (op === "history") history(b);
       if (op === "view") view(key);
       if (
         op === "new" &&
@@ -471,13 +490,15 @@ function start() {
         );
       if (op === "pay")
         edit(
-          "Record transaction",
+          due(b) ? "Record payment" : "Record refund",
           f("reference", "Payment reference") +
             f(
               "amount",
               "Amount in rand",
               "number",
-              "",
+              paid(b) < b.deposit
+                ? ((b.deposit - paid(b)) / 100).toFixed(2)
+                : "",
               "required min=0.01 step=0.01",
             ) +
             f(
@@ -487,7 +508,15 @@ function start() {
               today(),
               "required max=" + today(),
             ) +
-            f("method", "Method", ["EFT", "Cash", "Card", "Refund"]) +
+            f(
+              "method",
+              "Method",
+              !due(b)
+                ? ["Refund"]
+                : paid(b)
+                  ? ["EFT", "Cash", "Card", "Refund"]
+                  : ["EFT", "Cash", "Card"],
+            ) +
             f("notes", "Notes", "text", "", ""),
           (d) => {
             update((x) =>
@@ -498,29 +527,12 @@ function start() {
               ),
             );
             render();
-            view(key);
+            if (route === "bookings" || !route) view(key);
+            else history(db.bookings.find((x) => x.ref === key));
           },
-          "Record for verification",
-          `<h3>${esc(b.name)}</h3><b>${b.ref}</b><p>${esc(b.p.name)} · ${range(b.date, b.p.nights)}</p>${progress(b)}<p>Required deposit · ${money(b.deposit)}</p>`,
+          due(b) ? "Record payment" : "Record refund",
+          `<h3>${esc(b.name)}</h3><b>${b.ref}</b><p>${esc(b.p.name)} · ${range(b.date, b.p.nights)}</p>${progress(b)}<p>Required deposit · ${money(b.deposit)}<br>${paid(b) < b.deposit ? money(b.deposit - paid(b)) + " more confirms this booking." : "A refund below the deposit returns this booking to Pending."}</p>`,
         );
-      if (
-        op === "verify" &&
-        confirm(
-          "Have you checked the actual transaction independently of the proof of payment?",
-        )
-      ) {
-        const ref = source || dialog.dataset.ref,
-          t = db.bookings.find((y) => y.ref === ref).transactions[key];
-        update((x) =>
-          transaction(
-            x,
-            x.bookings.find((y) => y.ref === ref),
-            { reference: t.reference, verify: true },
-          ),
-        );
-        render();
-        view(ref);
-      }
       if (["Invoice", "Receipt"].includes(op)) prepare(key, op, render);
       if (op === "doc") showDocument(db.documents.find((d) => d.no === key));
       if (op === "print") window.print();

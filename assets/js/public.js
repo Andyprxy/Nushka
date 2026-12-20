@@ -224,7 +224,7 @@ const faq = section(
   [
     [
       "How do I secure a place?",
-      "Choose Book Now on your package. The desk must confirm availability and verify your deposit before approval.",
+      "Choose Book Now on your package. Your booking is confirmed when the desk records the full deposit, subject to available seats.",
     ],
     [
       "Can I pay monthly?",
@@ -274,7 +274,7 @@ const pages = {
     "<p>We request contact and travel details to prepare your quotation and manage your trip. Avoid identity documents, banking and health information. Contact us for access, corrections or deletion. In demo mode, details remain on this browser until reset through the staff portal. Use fictional information only.</p>" +
     help,
   terms:
-    "<p>Requests are subject to a written quotation, availability and verified payment. Sharing assumptions, inclusions, private rooms, payment dates and cancellation terms must be agreed before payment. Demo submissions create no reservation or obligation.</p>" +
+    "<p>Requests are subject to a written quotation, availability and payment of the deposit. Sharing assumptions, inclusions, private rooms, payment dates and cancellation terms must be agreed before payment. Demo submissions create no reservation or obligation.</p>" +
     faq,
 };
 if (!main.hasAttribute("role"))

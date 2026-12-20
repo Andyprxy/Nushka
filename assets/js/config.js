@@ -19,7 +19,6 @@ export const paths = Object.fromEntries(
     "admin/payments",
     "admin/booking/update",
     "admin/payment/record",
-    "admin/payment/verify",
     "admin/package/save",
     "admin/departure/save",
     "admin/departures",

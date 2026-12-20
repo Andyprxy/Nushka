@@ -7,7 +7,7 @@ export const pct = (amount, total) =>
 export function progress(b) {
   const n = paid(b),
     ratio = pct(n, b.total);
-  return `<div class="collection"><div class="row"><strong>${money(n)} paid</strong><span>${ratio}%</span></div><progress aria-label="Payment progress for ${esc(b.ref)}" value="${n}" max="${b.total}"></progress><div class="row"><span>${money(due(b))} due</span><span>${money(b.total)} total</span></div></div>`;
+  return `<div class="collection ${ratio === 100 ? "settled" : ratio >= 70 ? "high" : ratio >= 30 ? "middle" : "early"}"><div class="row"><strong>${money(n)} paid</strong><span>${ratio}%</span></div><progress aria-label="Payment progress for ${esc(b.ref)}" value="${n}" max="${b.total}"></progress><div class="row"><span>${money(due(b))} due</span><span>${money(b.total)} total</span></div></div>`;
 }
 const day = 86400000;
 function trend(all) {
@@ -35,7 +35,7 @@ function trend(all) {
     163 - (145 * value) / top,
   ]);
   const line = xy.map((v) => v.join(",")).join(" ");
-  return `<div class="card trend"><div class="row"><h3>Payments over time</h3><sub>Last 8 weeks</sub></div><p>Cumulative verified payments after refunds</p>
+  return `<div class="card trend"><div class="row"><h3>Payments over time</h3><sub>Last 8 weeks</sub></div><p>Cumulative payments after refunds</p>
  <svg viewBox="0 0 590 198" class="chart" role="img" aria-label="${points.map((p) => p.date + " " + money(p.value)).join(", ")}">
  <defs><linearGradient id="wash" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#2772dc" stop-opacity=".28"/><stop offset="1" stop-color="#2772dc" stop-opacity=".015"/></linearGradient></defs>
  ${[0, 1, 2, 3, 4].map((n) => `<path d="M62 ${163 - n * 36.25}h491" stroke="#e1e9f4" stroke-dasharray="4 4"/><text x="0" y="${167 - n * 36.25}">${n ? "R" + new Intl.NumberFormat("en", { notation: "compact" }).format((n * top) / 400) : "R0"}</text>`).join("")}
@@ -49,11 +49,8 @@ export function summary(all) {
     value = sum(all, (b) => b.total),
     received = sum(all, paid),
     ratio = pct(received, value);
-  const ready = pending.filter((b) => b.deposit && paid(b) >= b.deposit).length;
-  const unverified = sum(
-    all,
-    (b) => b.transactions.filter((t) => !t.by).length,
-  );
+  const partial = pending.filter((b) => paid(b) > 0).length;
+  const outstanding = confirmed.filter((b) => due(b) > 0);
   const cards = [
     [
       "Total bookings",
@@ -65,7 +62,7 @@ export function summary(all) {
     [
       "Pending",
       pending.length,
-      ready + " with deposit secured",
+      partial + " part-paid deposits",
       "bookings/?status=Pending",
       "clock",
     ],
@@ -77,9 +74,9 @@ export function summary(all) {
       "tick",
     ],
     [
-      "Balance due",
-      money(value - received),
-      all.filter((b) => due(b) > 0).length + " unpaid or part-paid",
+      "Confirmed balance",
+      money(sum(confirmed, due)),
+      outstanding.length + " confirmed trips owing",
       "customers/?status=Outstanding",
       "wallet",
     ],
@@ -90,9 +87,9 @@ export function summary(all) {
  <circle cx="60" cy="60" r="52" stroke="#e6edf7" stroke-width="13"/>
  <circle cx="60" cy="60" r="52" stroke="#0798a0" stroke-width="13" pathLength="100" stroke-dasharray="${value ? (received / value) * 100 : 0} 100" transform="rotate(-90 60 60)"/></svg>
  <div><strong>${ratio}%</strong>collected</div></div>
- <a class="row" href="./admin/payments/"><span>Verified payments</span><b>${money(received)}</b></a>
- <a class="row" href="./admin/customers/?status=Outstanding"><span>Outstanding</span><b>${money(value - received)}</b></a></div></div>
- <div class="alerts"><a href="./admin/payments/?status=Unverified">${i("wallet")} ${unverified} to verify ${i("next")}</a><a href="./admin/customers/?status=Fully+paid">${i("tick")} ${all.filter((b) => !due(b)).length} fully paid ${i("next")}</a><a href="./admin/bookings/?status=Pending&ready=1">${i("users")} ${ready} awaiting approval after deposit ${i("next")}</a></div>`;
+ <a class="row" href="./admin/payments/"><span>Net payments</span><b>${money(received)}</b></a>
+ <a class="row" href="./admin/payments/?status=Outstanding"><span>Outstanding</span><b>${money(value - received)}</b></a></div></div>
+ <div class="alerts"><a href="./admin/bookings/?status=Pending">${i("clock")} ${pending.length} awaiting deposit ${i("next")}</a><a href="./admin/customers/?status=Fully+paid">${i("tick")} ${confirmed.filter((b) => !due(b)).length} fully paid ${i("next")}</a><a href="./admin/customers/?status=Outstanding">${i("wallet")} ${outstanding.length} paying in instalments ${i("next")}</a></div>`;
 }
 export function manifest(rows) {
   const csv = [
