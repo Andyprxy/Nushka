@@ -1,3 +1,4 @@
+import { dateSelect, upcoming } from "./schedule.js";
 import { sitePath } from "./site-path.js";
 import { requireStaff } from "./auth.js";
 import {
@@ -65,7 +66,9 @@ function start() {
       )
       .join("")}<a href="./">${i("out")} Customer site</a></nav></aside>`,
   );
-  document.querySelector("nav .chosen").scrollIntoView({block:"nearest",inline:"nearest"});
+  document
+    .querySelector("nav .chosen")
+    .scrollIntoView({ block: "nearest", inline: "nearest" });
   let db;
   const table = (headers, rows) =>
     rows.length
@@ -226,12 +229,19 @@ function start() {
     } else if (route === "packages") {
       action = btn("Add package", "package", "blue");
       html = table(
-        ["Package", "Price", "Nights", "Demo deposit", "Status", "Actions"],
+        [
+          "Package",
+          "Price",
+          "Nights",
+          "Deposit per person",
+          "Status",
+          "Actions",
+        ],
         db.packages.map((p) => [
           esc(p.name),
           money(p.price),
           p.nights,
-          money(p.deposit),
+          p.deposit ? money(p.deposit) : "To confirm",
           p.published ? "Published" : "Hidden",
           btn("Edit", "package:" + p.id) +
             " · " +
@@ -279,7 +289,7 @@ function start() {
     } else if (route === "reports")
       html = reports(db) + '<div class="metrics">' + cards.join("") + "</div>";
     else if (route === "settings")
-      html = `<div class="card"><form>${f("operator", "Demo operator", "text", db.operator)}${submit("Save name")}</form><p>Browser-local demonstration only. Use fictional information. Sample deposits, dates and capacities are illustrative. Reset removes all local changes.</p>${btn("Reset demonstration", "reset")}</div>`;
+      html = `<div class="card"><form>${f("operator", "Demo operator", "text", db.operator)}${submit("Save name")}</form><p>Browser-local demonstration only. Use fictional information. Passenger records and capacities are illustrative. Adding a departure publishes it on this browser. Reset removes all local changes.</p>${btn("Reset demonstration", "reset")}</div>`;
     else
       html = table(
         ["Customer", "Requested date", "Destination", "Status", "Action"],
@@ -351,7 +361,11 @@ function start() {
  <div class="actions">${btn("Record payment", "pay:" + ref, "blue")}${btn("Invoice", "Invoice:" + ref)}${btn("Receipt", "Receipt:" + ref)}</div><h3>Payment history</h3>${history || "No payments"}<h3>Reservation</h3>`;
     const fields =
       f("status", "Booking status", statuses, b.status) +
-      f("date", "Departure date", "date", b.date) +
+      dateSelect(
+        { ...b.p, dates: db.packages.find((p) => p.id === b.p.id)?.dates },
+        "",
+        b.date,
+      ) +
       '<div class="two">' +
       f("count", "Travellers", "number", b.count, "required min=1 max=999") +
       f("rooms", "Private rooms", "number", b.rooms, "required min=0") +
@@ -386,15 +400,22 @@ function start() {
       b = db.bookings.find((x) => x.ref === key);
     try {
       if (op === "view") view(key);
-      if (op === "new" && !db.packages.some((p) => p.published))
-        throw Error("Publish a package before creating a booking.");
+      if (
+        op === "new" &&
+        !db.packages.some((p) => p.published && p.deposit && upcoming(p).length)
+      )
+        throw Error(
+          "Publish a package with a deposit and upcoming departure first.",
+        );
       if (op === "new")
         edit(
           "New booking",
           f(
             "trip",
             "Select package",
-            db.packages.filter((p) => p.published).map((p) => p.name),
+            db.packages
+              .filter((p) => p.published && p.deposit && upcoming(p).length)
+              .map((p) => p.name),
           ),
           (d) =>
             booking(
@@ -543,7 +564,8 @@ function start() {
             db.packages.find((p) => p.id === id)?.name,
           ) +
             f("date", "Departure", "date", date) +
-            f("capacity", "Seats", "number", dep?.capacity, "required min=1"),
+            f("capacity", "Seats", "number", dep?.capacity, "required min=1") +
+            "<p>Only add dates confirmed by the operator. New dates appear in the customer catalogue on this browser.</p>",
           (d) =>
             finish((x) => {
               const p = x.packages.find((p) => p.name === d.trip);
@@ -606,7 +628,7 @@ function start() {
                   name: "Package name",
                   image: "Local photograph",
                   price: "Rate per person (R)",
-                  deposit: "Illustrative deposit per guest (R)",
+                  deposit: "Deposit per guest (R)",
                   threshold: "Group size threshold",
                   discount: "Discount (%)",
                   supplement: "Private room per night (R)",
@@ -628,7 +650,7 @@ function start() {
                 num || rand
                   ? "required min=" +
                       (k === "year"
-                        ? 2027
+                        ? 2026
                         : k === "discount" || k === "supplement"
                           ? 0
                           : 1) +
@@ -651,7 +673,7 @@ function start() {
               for (const k of ["year", "nights", "threshold", "discount"])
                 d[k] = +d[k];
               if (d.deposit < 50000 || d.deposit > 100000)
-                throw Error("Enter a demo deposit between R500 and R1,000.");
+                throw Error("Enter a deposit between R500 and R1,000.");
               if (d.deposit > d.price * (1 - d.discount / 100))
                 throw Error("Deposit exceeds discounted price.");
               d.published = d.published === "Published";

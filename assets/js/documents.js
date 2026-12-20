@@ -20,7 +20,7 @@ export function issue(db, b, type) {
 export function documentView({ b, no, at, type }) {
   const end = new Date(b.date);
   end.setUTCDate(end.getUTCDate() + b.p.nights);
-  return `<div class="scroll"><div class="sheet"><div class="row">${logo}<div>${co.name}<br>${co.email}<br>+${co.phone}</div></div><hr><small>Demo · ${at} · ${b.ref}</small><h2>${type} ${no}</h2><p>${esc(b.name)}<br>${esc(b.email)} · ${esc(b.mobile)}</p><h3>${esc(b.p.name)}</h3>${b.date} – ${end.toISOString().slice(0, 10)} · ${b.count} travellers
+  return `<div class="scroll"><div class="sheet"><div class="row">${logo}<div>${co.name}<br>${co.email}<br>Tel 011 528 8073 · WhatsApp 079 913 8831</div></div><hr><small>Demo · ${at} · ${b.ref}</small><h2>${type} ${no}</h2><p>${esc(b.name)}<br>${esc(b.email)} · ${esc(b.mobile)}</p><h3>${esc(b.p.name)}</h3>${b.date} – ${end.toISOString().slice(0, 10)} · ${b.count} travellers
  ${breakdown(b.p, b.count, b.rooms, b)}
  <h3>Verified transactions</h3><table><thead><tr><th>Date</th><th>Reference</th><th>Amount</th></tr></thead><tbody>${b.transactions
    .filter((t) => t.by)

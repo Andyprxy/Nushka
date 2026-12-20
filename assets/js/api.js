@@ -53,10 +53,29 @@ export async function request(path, body) {
     throw Error("Unable to verify your request. Please retry or contact us.");
   }
 }
-export const catalogue = async () =>
-  demo
-    ? (await import("./store.js")).read().packages.filter((p) => p.published)
-    : (await request("packages")).packages;
+export async function catalogue() {
+  if (demo)
+    return (await import("./store.js"))
+      .read()
+      .packages.filter((p) => p.published);
+  const [products, calendar] = await Promise.all([
+    request("packages"),
+    request("departures"),
+  ]);
+  if (!Array.isArray(calendar.departures)) throw Error("Schedule unavailable");
+  return products.packages.map((p) => ({
+    ...p,
+    dates: calendar.departures
+      .filter(
+        (d) =>
+          d.packageId === p.id &&
+          d.available > 0 &&
+          /^\d{4}-\d{2}-\d{2}$/.test(d.date),
+      )
+      .map((d) => d.date)
+      .sort(),
+  }));
+}
 export async function send(data) {
   return demo
     ? (await import("./store.js")).create(data)

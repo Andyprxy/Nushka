@@ -1,3 +1,4 @@
+import { dateSelect, upcoming } from "./schedule.js";
 import {
   field as f,
   drawer,
@@ -32,7 +33,7 @@ export function breakdown(p, count, rooms, q) {
     line("Total", q.total) +
     (q.deposit === null
       ? "Deposit to be quoted"
-      : line("Deposit" + (demo ? " (example)" : ""), q.deposit) +
+      : line("Deposit · " + money(p.deposit) + " per person", q.deposit) +
         line("After deposit", q.total - q.deposit))
   );
 }
@@ -56,10 +57,10 @@ export function booking(kind, p, initial = 2, month = "", refresh) {
       : "Plan a custom trip";
   const details = trip
     ? `<div class="cover">${pic(p.image, true)}<div><small>${esc(p.country)} · ${p.nights} nights</small><h3>${esc(p.name)}</h3></div></div>
- <p>${esc(p.includes)} · ${esc(p.excludes)}. Transport · ${esc(p.transport)}</p>
- <div class="two">${f("date", "Preferred departure", "date", month && month + "-01" >= min ? month + "-01" : "", `required min="${min}" max="${p.year}-12-31"`)}<div class="counter">${count}${btn(i("minus"), "less", "minus")}${btn(i("plus"), "more", "plus")}</div>
+ <p>${esc(p.transport)}. ${esc(p.includes)}. ${esc(p.excludes)}</p>
+ ${dateSelect(p, month)}<div class="two"><div class="counter">${count}${btn(i("minus"), "less", "minus")}${btn(i("plus"), "more", "plus")}</div>
  ${f("stay", "Accommodation", ["Twin sharing", "Double sharing", "Flexible"])}${f("rooms", "Private rooms", "number", 0, "required min=0")}</div>
- <p>${p.discount}% off the base for ${p.threshold}+ travellers. Private rooms add ${money(p.supplement)} per night. Room allocation and discount order subject to confirmation.</p>`
+ <p>${p.id.startsWith("new-year") ? "The New Year estimate uses standard per-person rates and deposits. Confirm these terms before paying. " : ""}${p.discount}% off the base for ${p.threshold}+ travellers. Private rooms add ${money(p.supplement)} per night. Room allocation and discount order subject to confirmation.</p>`
     : ride
       ? f("from", "Collection location") +
         f("destination", "Destination") +
@@ -80,7 +81,7 @@ export function booking(kind, p, initial = 2, month = "", refresh) {
     `<form id="request"><div class="scroll">${demo ? '<small class="notice">Demo · Use fictional details only</small>' : ""}${details}
  <h3>Contact details</h3>${f("name", "Full name", "text", "", "required minlength=2 maxlength=100 autocomplete=name")}<div class="two">${f("mobile", "Mobile number", "tel", "", 'required pattern="[+]?[0-9 ]{8,18}" autocomplete=tel')}${f("email", "Email address", "email", "", "required autocomplete=email")}</div>
  ${f("notes", "Special requests (optional)", "text", "", "maxlength=600")}
- ${trip ? '<h3>Estimated price</h3><div id="bill"></div><p>Deposits range from R500 to R1,000 per person. Pay the balance in monthly instalments and send proof of payment via WhatsApp. Your request is subject to availability and a final quote.</p>' : ""}
+ ${trip ? '<h3>Estimated price</h3><div id="bill"></div><p>Pay the balance in monthly instalments and send proof of payment via WhatsApp. Your request is subject to availability and a final quote.</p>' : ""}
  <label class="check"><input type="checkbox" name="consent" required><span>I agree to the <a href="./terms/" target="_blank">terms</a> and acknowledge the <a href="./privacy/" target="_blank">privacy notice</a>.</span></label></div>
  <div class="dock">${trip ? '<div class="row">Estimated total <b aria-live="polite" id="total"></b></div>' : ""}${submit(trip ? "Submit booking request" : "Request quotation")}</div></form>`,
   );
@@ -91,22 +92,7 @@ export function booking(kind, p, initial = 2, month = "", refresh) {
       e.rooms.max = e.count.value;
       try {
         const q = price(p, +e.count.value, +e.rooms.value);
-        $("#bill").innerHTML =
-          breakdown(p, +e.count.value, +e.rooms.value, {
-            ...q,
-            deposit: demo ? null : q.deposit,
-          }) +
-          (demo
-            ? "<p>Estimated group deposit · " +
-              money(50000 * +e.count.value) +
-              " – " +
-              money(100000 * +e.count.value) +
-              "<br>Remaining after deposit · " +
-              money(q.total - 100000 * +e.count.value) +
-              " – " +
-              money(q.total - 50000 * +e.count.value) +
-              "</p>"
-            : "");
+        $("#bill").innerHTML = breakdown(p, +e.count.value, +e.rooms.value, q);
         $("#total").textContent = money(q.total);
       } catch {
         $("#bill").textContent = "Check room and guest counts";
@@ -138,6 +124,8 @@ export function booking(kind, p, initial = 2, month = "", refresh) {
       throw Error("Enter a valid mobile number.");
     if (data.back && data.back <= data.date + "T" + data.time)
       throw Error("Return must follow collection.");
+    if (trip && !upcoming(p).includes(data.date))
+      throw Error("Select a listed departure.");
     const result = await send({
       ...data,
       count: +data.count,

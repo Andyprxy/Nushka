@@ -1,3 +1,4 @@
+import { range, upcoming, monthName } from "./schedule.js";
 import { sitePath } from "./site-path.js";
 import { catalogue, demo } from "./api.js";
 import { i, esc, btn, logo, field as f, pic, $, money, photos } from "./ui.js";
@@ -21,14 +22,42 @@ const links = (obj) =>
         `<a class="${route === k ? "active" : ""}" href="./${k ? k + "/" : ""}">${v}</a>`,
     )
     .join("");
-const contact = `<a href="mailto:${co.email}">${co.email}</a><a href="tel:+${co.phone}">+27 79 913 8831</a><a href="https://wa.me/${co.phone}">Chat on WhatsApp ${i("out")}</a>`;
+const whatsIcon =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18a10 10 0 1 1 4 3L2 22z"/><path fill="currentColor" stroke="none" d="M8 6c-1 0-2 2-2 3 0 4 6 10 10 9 1 0 3-2 2-3l-3-1.6c-.8-.4-1 1.6-2 1.4-1.5-.5-3.5-2.5-4-4-.2-1 1.7-1.3 1.4-2L9 6z"/></svg>';
+const chat = (p, date = "") =>
+  "https://wa.me/" +
+  co.phone +
+  (p
+    ? "?text=" +
+      encodeURIComponent(
+        "Hello Afrika Dzonga, please confirm dates and availability for " +
+          p.name +
+          " (" +
+          p.nights +
+          " nights, " +
+          money(p.price) +
+          ")" +
+          (date ? " for " + range(date, p.nights) : "") +
+          ".",
+      )
+    : "");
+const contact = `<a href="mailto:${co.email}">${co.email}</a><a href="tel:+${co.tel}">Tel · 011 528 8073</a><a href="${chat()}" target="_blank" rel="noopener">${whatsIcon} WhatsApp · 079 913 8831</a>`;
+const socials =
+  '<div class="socials">' +
+  Object.entries(co.socials)
+    .map(
+      ([name, url]) =>
+        `<a href="${url}" target="_blank" rel="noopener">${name} ${i("out")}</a>`,
+    )
+    .join("") +
+  "</div>";
 document.body.insertAdjacentHTML(
   "afterbegin",
   `<header class="${route ? "solid" : ""}"><div class="wrap row"><a href="./">${logo}</a><nav>${links(nav)}</nav><a class="primary" href="./packages/">Book a Trip ${i("arrow")}</a><button aria-label="Menu" aria-expanded="false" id="menu"><svg viewBox="0 0 24 24"><path d="M2 5h20M2 12h20M2 19h20"/></svg></button></div></header>`,
 );
 document.body.insertAdjacentHTML(
   "beforeend",
-  `<footer><div class="wrap grid"><div>${logo}<p>${co.name}</p>${demo ? '<a href="./admin/">Demo · Staff portal →</a>' : ""}</div><div>${links(nav)}</div><div>${links({ experiences: "Experiences", gallery: "Gallery", faq: "FAQs", privacy: "Privacy", terms: "Terms" })}${contact}</div></div></footer>`,
+  `<footer><div class="wrap grid"><div>${logo}<p>${co.name}</p>${demo ? '<a href="./admin/">Demo · Staff portal →</a>' : ""}</div><div>${links(nav)}</div><div>${links({ experiences: "Experiences", gallery: "Gallery", faq: "FAQs", privacy: "Privacy", terms: "Terms" })}${contact}</div></div><div class="wrap">${socials}</div></footer>`,
 );
 const menu = $("#menu");
 menu.onclick = () => {
@@ -41,7 +70,9 @@ onscroll = () => $("header").classList.toggle("solid", !!route || scrollY > 40);
 const main = $("main");
 let list = [];
 try {
-  list = await catalogue();
+  list = (await catalogue())
+    .filter((p) => !p.dates.length || upcoming(p).length)
+    .sort((a, b) => Number(a.year !== 2027) - Number(b.year !== 2027));
 } catch {
   main.innerHTML =
     '<section class="wrap"><h1>Packages unavailable</h1>' +
@@ -52,9 +83,20 @@ try {
 const selected = list.find(
   (p) => p.id === id || (id === "details" && p.id === q.get("id")),
 );
+document
+  .querySelector("#menu")
+  .insertAdjacentHTML(
+    "beforebegin",
+    `<a class="whatsapp" href="${chat(selected)}" target="_blank" rel="noopener" title="Chat on WhatsApp" aria-label="Chat on WhatsApp">${whatsIcon}<span>WhatsApp</span></a>`,
+  );
 const locations = [
   "All destinations",
-  ...new Set(list.flatMap((p) => [p.country, ...p.name.split(/, | & /)])),
+  ...new Set(
+    list.flatMap((p) => [
+      p.country,
+      ...p.name.replace(/^New Year in /, "").split(/, | & /),
+    ]),
+  ),
 ];
 const dest = locations.includes(q.get("destination"))
   ? q.get("destination")
@@ -62,22 +104,24 @@ const dest = locations.includes(q.get("destination"))
 const guests = Math.min(999, Math.max(1, parseInt(q.get("count")) || 2));
 const months = [
   "Any month",
-  ...[...new Set(list.map((p) => p.year))]
-    .sort()
-    .flatMap((year) =>
-      Array.from({ length: 12 }, (_, j) =>
-        new Date(year, j, 1).toLocaleString("en", {
-          month: "long",
-          year: "numeric",
-        }),
-      ),
-    ),
+  ...new Set(
+    list
+      .flatMap((p) => upcoming(p))
+      .sort()
+      .map(monthName),
+  ),
 ];
 const month = months.includes(q.get("month")) ? q.get("month") : months[0];
-const discover = `<form class="discover wrap" action="./packages/">${i("pin")}${f("destination", "Destination", locations, dest)}${i("date")}${f("month", "Preferred month", months, month)}${i("users")}${f("count", "Travellers", "number", guests, "min=1 max=999 required")}<button class="blue">${i("search")} Search trips</button></form>`;
-const hero = `<div class="hero"><div id="scenery">${pic("zanzibar", true)}</div><div class="wrap intro"><small>Southern Africa & beyond</small><h1>Discover Africa,<br><em>your way.</em></h1><p>Handpicked holidays, private transfers and tailor-made journeys across Africa and beyond.</p><div class="actions"><a class="primary" href="./packages/">Explore Holiday Packages ${i("arrow")}</a><a class="glass" href="./custom-travel/">Plan a Custom Trip</a></div></div><div class="slider wrap"><span id="caption">${i("pin")} Zanzibar, Tanzania</span><button aria-label="Previous destination" class="circle" data-act="prev">${i("back")}</button><button aria-label="Next destination" class="circle" data-act="next">${i("next")}</button></div></div>${discover}`;
+const discover = `<form class="discover wrap" action="./packages/">${i("pin")}${f("destination", "Destination", locations, dest)}${i("date")}${f("month", "Departure month", months, month)}${i("users")}${f("count", "Travellers", "number", guests, "min=1 max=999 required")}<button class="blue">${i("search")} Search trips</button></form>`;
+const hero = `<div class="hero"><div id="scenery">${pic("ponta", true)}</div><div class="wrap intro"><small>Mozambique · 2027 departures</small><h1>Escape to<br><em>Mozambique.</em></h1><p>From Maputo’s markets to the shores of Ponta D’Ouro. Choose a two or three-night getaway with return road transport and breakfast.</p><div class="actions"><a class="primary" href="./packages/">Explore packages ${i("arrow")}</a><a class="glass" href="./custom-travel/">Plan a Custom Trip</a></div></div><div class="slider wrap"><span id="caption">${i("pin")} Ponta D’Ouro, Mozambique</span><button aria-label="Previous destination" class="circle" data-act="prev">${i("back")}</button><button aria-label="Next destination" class="circle" data-act="next">${i("next")}</button></div></div>${discover}`;
 const routeFor = (p) =>
-  ["maputo-ponta", "maputo-bilene", "mozambique-trio"].includes(p.id)
+  [
+    "maputo-ponta",
+    "maputo-bilene",
+    "mozambique-trio",
+    "new-year-ponta",
+    "new-year-bilene",
+  ].includes(p.id)
     ? "./packages/" + p.id + "/"
     : "./packages/details/?id=" + encodeURIComponent(p.id);
 function path(p) {
@@ -89,8 +133,43 @@ function path(p) {
   }
   return esc(url.pathname + url.search);
 }
-const trip = (p) =>
-  `<article><a class="photo" href="${path(p)}">${pic(p.image)}<span>${i("date")} ${p.nights} nights</span></a><small>${esc(p.country)} · ${p.year}</small><h3>${esc(p.name)}</h3><b>${money(p.price)}</b> per person<p>${esc(p.includes)} · Transport: ${esc(p.transport)}<br>Dates on request · R500–R1,000 deposit per person</p><div class="row"><a href="${path(p)}">View Details ${i("arrow")}</a>${btn("Book Now", "book:" + p.id, "blue")}</div></article>`;
+function bookButton(p, cls = "blue") {
+  return upcoming(p).length && p.deposit
+    ? btn("Book Now", "book:" + p.id, cls)
+    : `<a class="ask" target="_blank" rel="noopener" href="${chat(p)}">${whatsIcon} Ask for dates</a>`;
+}
+const trip = (p) => {
+  const dates = upcoming(p, $("[name=month]")?.value || month);
+  const first = dates[0];
+  return `<article><a class="photo" href="${path(p)}">${pic(p.image)}<span>${i("date")} ${p.nights} nights</span></a><small>${p.id.startsWith("new-year") ? "New Year · 2026 / 27" : esc(p.country) + " · " + p.year}</small><h3>${esc(p.name)}</h3>
+ <div class="fare"><b>${money(p.price)}</b> ${p.id === "new-year-ponta" ? "advertised rate" : "per person"}</div>
+ <div class="when">${i("date")} ${first ? range(first, p.nights) : "Dates on request"}${dates.length > 1 ? `<a href="${path(p)}#dates">+${dates.length - 1} more</a>` : ""}</div>
+ <p>${p.deposit ? money(p.deposit) + (p.id.startsWith("new-year") ? " deposit" : " deposit per person") : "Deposit to be confirmed"}<br>${p.deposit ? esc(p.transport) + (/daily breakfast/i.test(p.includes) ? " · Daily breakfast" : "") : "Two people sharing"}</p>
+ <div class="row"><a href="${path(p)}">View Details ${i("arrow")}</a>${bookButton(p)}</div></article>`;
+};
+function itinerary(p) {
+  const dates = upcoming(p);
+  const details = feature(
+    p.image,
+    money(p.price) +
+      (p.id === "new-year-ponta" ? " advertised rate" : " per person"),
+    `${esc(p.description)}<br><strong>${p.nights} nights · ${p.deposit ? money(p.deposit) + (p.id.startsWith("new-year") ? " deposit" : " deposit per person") : "Deposit on request"}</strong><br>${esc(p.transport)}. ${esc(p.includes)}. ${esc(p.excludes)}`,
+    bookButton(p, "primary"),
+  );
+  const schedule = dates.length
+    ? section(
+        "Published departures",
+        "Choose your dates",
+        `<p>Dates include the return journey. The travel desk will confirm availability.</p><div class="schedule">${dates.map((date) => `<button data-act="book:${p.id}" data-date="${date}">${i("date")} ${range(date, p.nights)} ${i("arrow")}</button>`).join("")}</div>`,
+      ).replace("<section", '<section id="dates"')
+    : "";
+  return (
+    details +
+    schedule +
+    `<div class="wrap conditions">${p.id.startsWith("new-year") ? "Check the New Year rate, deposit basis and group terms with the desk. Estimates use the standard Mozambique terms. " : ""}Prices are based on two sharing. A private room adds ${money(p.supplement)} per night. Groups of ${p.threshold} or more get ${p.discount}% off. Pay the balance in monthly instalments and send proof via <a target="_blank" rel="noopener" href="${chat(p)}">WhatsApp</a>.</div>` +
+    faq
+  );
+}
 const section = (tag, name, body, link = "") =>
   `<section class="wrap"><small>${tag}</small><div class="row"><h2>${name}</h2>${link}</div>${body}</section>`;
 const grid = (items) => '<div class="grid">' + items.join("") + "</div>";
@@ -166,7 +245,7 @@ const faq = section(
 const help = section(
   "Travel desk",
   "Talk to us",
-  `<div class="actions">${contact}</div>`,
+  `<div class="actions">${contact}</div>${socials}`,
 );
 const inspiration = section(
   "Tailor-made trips · Request a quotation",
@@ -179,7 +258,7 @@ const inspiration = section(
 );
 const catalog =
   discover +
-  `<details class="wrap refine"><summary>More filters</summary><div class="filters">${f("region", "Travel", ["All regions", "International", "Domestic"])}${f("cap", "Per person", ["Any price", "Up to R4,000", "Up to R5,000"])}${f("length", "Duration", ["Any length", ...new Set(list.map((p) => p.nights + " nights"))])}</div></details><section class="wrap offers"><p>Departure dates are subject to confirmation.</p><div id="results"></div></section>` +
+  `<details class="wrap refine"><summary>More filters</summary><div class="filters">${f("region", "Travel", ["All regions", "International", "Domestic"])}${f("cap", "Per person", ["Any price", "Up to R4,000", "Up to R5,000"])}${f("length", "Duration", ["Any length", ...new Set(list.map((p) => p.nights + " nights"))])}</div></details><section class="wrap offers"><p>Choose a published departure. The travel desk will confirm seats.</p><div id="results"></div></section>` +
   inspiration;
 const pages = {
   packages: catalog,
@@ -203,23 +282,33 @@ if (!main.hasAttribute("role"))
     ? `<div class="inside wrap"><a href="./">Home</a> / ${id ? '<a href="./packages/">Holiday Packages</a> / ' : ""}${esc(selected?.name || nav[route] || route)}<h1>${esc(selected?.name || nav[route] || route)}</h1></div>` +
       (id
         ? selected
-          ? feature(
-              selected.image,
-              money(selected.price) + " per person",
-              `${esc(selected.description)}<br>${selected.year} · ${esc(selected.country)} · ${selected.nights} nights<br>${esc(selected.includes)}. ${esc(selected.excludes)}. Transport: ${esc(selected.transport)}. Request departure dates. Prices assume two sharing. A private room adds ${money(selected.supplement)} per night. Groups of ${selected.threshold}+ receive ${selected.discount}% off. Deposits are R500–R1,000 per person. Pay the balance in monthly instalments and send proof via WhatsApp.`,
-              btn("Book Now", "book:" + selected.id, "primary"),
-            ) + faq
+          ? itinerary(selected)
           : '<section class="wrap">Package unavailable. <a href="./packages/">Browse holidays</a></section>'
         : route === "gallery" || route === "terms" || route === "privacy"
           ? '<section class="wrap">' + pages[route] + "</section>"
           : pages[route])
     : hero +
       section(
-        "Handpicked for you",
-        "Featured holiday packages",
-        grid(list.slice(0, 3).map(trip)),
+        "Mozambique · 2027",
+        "Mozambique getaways",
+        grid(
+          list
+            .filter((p) => p.year === 2027)
+            .slice(0, 3)
+            .map(trip),
+        ),
         `<a href="./packages/">View all packages ${i("arrow")}</a>`,
       ) +
+      (list.some((p) => p.id.startsWith("new-year"))
+        ? section(
+            "December 2026 departures",
+            "New Year in Mozambique",
+            `<div class="season">${list
+              .filter((p) => p.id.startsWith("new-year"))
+              .map(trip)
+              .join("")}</div>`,
+          )
+        : "") +
       places +
       experiences +
       why +
@@ -239,10 +328,10 @@ if ($("#results")) {
       document.querySelectorAll(".filters select"),
     ).map((x) => x.selectedIndex);
     const d = $("[name=destination]").value;
-    const yr = $("[name=month]").value.split(" ")[1];
+    const chosenMonth = $("[name=month]").value;
     const items = list.filter(
       (p) =>
-        (!Number(yr) || p.year === Number(yr)) &&
+        (chosenMonth === "Any month" || upcoming(p, chosenMonth).length > 0) &&
         (d === locations[0] || p.country === d || p.name.includes(d)) &&
         (!r || (p.country === "South Africa") === (r === 2)) &&
         p.price <= [Infinity, 400000, 500000][c] &&
@@ -262,25 +351,33 @@ main.onclick = (e) => {
   if (["prev", "next"].includes(action)) {
     slide = (slide + (action === "next" ? 1 : 2)) % 3;
     const [img, label] = [
-      ["zanzibar", "Zanzibar, Tanzania"],
-      ["cape", "Cape Town, South Africa"],
-      ["falls", "Victoria Falls"],
+      ["ponta", "Ponta D’Ouro, Mozambique"],
+      ["bilene", "Bilene, Mozambique"],
+      ["coast", "Inhaca, Mozambique"],
     ][slide];
     $("#scenery").innerHTML = pic(img, true);
     $("#caption").innerHTML = i("pin") + " " + label;
   } else if (action.startsWith("book:")) {
-    const m = months.indexOf($("[name=month]")?.value || month);
-    booking(
-      "booking",
-      list.find((p) => p.id === action.slice(5)),
-      Number($("[name=count]")?.value) || guests,
-      m > 0
-        ? months[m].split(" ")[1] +
-            "-" +
-            String(((m - 1) % 12) + 1).padStart(2, "0")
-        : "",
-    );
+    const p = list.find((p) => p.id === action.slice(5));
+    const choice =
+      e.target.closest("[data-act]").dataset.date ||
+      $("[name=month]")?.value ||
+      month;
+    booking("booking", p, Number($("[name=count]")?.value) || guests, choice);
+    const select = $("dialog [name=date]");
+    const ask = document.createElement("a");
+    ask.className = "ask-trip";
+    ask.target = "_blank";
+    ask.rel = "noopener";
+    ask.innerHTML = whatsIcon + " Ask about this trip on WhatsApp";
+    select.parentElement.after(ask);
+    const sync = () => (ask.href = chat(p, select.value));
+    select.onchange = sync;
+    sync();
   } else booking(action, q.get("place"));
 };
 if (route === "custom-travel" && q.get("place") && !main.hasAttribute("role"))
   booking("enquiry", q.get("place"));
+
+if (location.hash === "#dates")
+  document.querySelector("#dates")?.scrollIntoView();

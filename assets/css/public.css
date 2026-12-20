@@ -542,3 +542,183 @@ article {
 article b {
   margin-top: auto;
 }
+.whatsapp,
+.ask,
+.ask-trip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+.whatsapp,
+.ask {
+  padding: 0 18px;
+  min-height: 50px;
+  background: #086947;
+  color: white !important;
+  border-radius: 9px;
+}
+.whatsapp {
+  border: 1px solid #ffffff70;
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  min-height: 44px;
+  justify-content: center;
+  flex: none;
+  background: #08774f;
+}
+.whatsapp span {
+  display: none;
+}
+.whatsapp:hover {
+  background: #086947;
+}
+.whatsapp svg {
+  width: 24px;
+  height: 24px;
+}
+body:has(dialog[open]) .whatsapp {
+  display: none;
+}
+.ask-trip {
+  color: #086947;
+  font-size: 14px;
+  padding: 6px 0 12px;
+}
+.socials {
+  margin: 22px 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 15px 24px;
+  font-size: 14px;
+}
+.socials svg {
+  width: 14px;
+}
+footer .socials {
+  padding-top: 24px;
+  border-top: 1px solid #ffffff35;
+}
+footer {
+  padding-bottom: 72px;
+}
+.when {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  font-weight: 700;
+  margin: 10px 0 0;
+}
+.when svg {
+  color: #087e8b;
+}
+.when a {
+  font-weight: 400;
+  text-decoration: underline;
+  margin-left: 5px;
+}
+article h3 {
+  font-size: clamp(22px, 1.9vw, 32px);
+}
+article .fare {
+  margin-top: auto;
+  color: #44556d;
+}
+.fare b {
+  color: var(--blue);
+}
+article .row {
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+  margin: 4px 0 0;
+}
+article .row a {
+  flex-shrink: 0;
+}
+.season {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 30px;
+}
+.season .photo {
+  aspect-ratio: 2.25;
+}
+#dates {
+  scroll-margin-top: 100px;
+  margin-bottom: 28px;
+}
+.schedule {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(235px, 100%), 1fr));
+  gap: 10px;
+}
+.schedule button {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  border: 1px solid #c7d5df;
+  background: #fff;
+  border-radius: 9px;
+  padding: 16px 14px;
+  font-size: 15px;
+}
+.schedule button:hover {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+.schedule svg:first-child {
+  color: #097580;
+}
+.schedule svg:last-child {
+  margin-left: auto;
+}
+.conditions {
+  line-height: 1.8;
+  padding: 20px 24px;
+  background: #eaf4f7;
+  border-radius: 10px;
+}
+.conditions a {
+  color: #086947;
+  text-decoration: underline;
+}
+@media (max-width: 1120px) {
+  article .row {
+    flex-wrap: wrap;
+  }
+}
+@media (min-width: 1121px) and (max-width: 1300px) {
+  nav {
+    gap: 14px;
+  }
+  header .wrap {
+    width: 94%;
+  }
+}
+@media (max-width: 390px) {
+  header .wrap {
+    gap: 7px;
+  }
+  header .primary {
+    padding: 0 10px;
+    gap: 6px;
+  }
+}
+@media (max-width: 650px) {
+  .season {
+    grid-template-columns: 1fr;
+  }
+  .intro p {
+    max-width: 95%;
+  }
+  .intro h1 {
+    font-size: 12.6vw;
+  }
+  .hero {
+    padding-bottom: 158px;
+  }
+}

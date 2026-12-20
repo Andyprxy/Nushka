@@ -1,3 +1,4 @@
+import { today } from "./ui.js";
 import { packages } from "./config.js";
 import { price, paid, due } from "./pricing.js";
 import { demo } from "./api.js";
@@ -29,16 +30,16 @@ export function newTrip(p, data) {
 }
 function seed() {
   const departures = packages.flatMap((p) =>
-    ["2027-02-12", "2027-03-19"].map((date) => ({
+    p.dates.map((date) => ({
       date,
       id: p.id,
       capacity: 24,
     })),
   );
   const bookings = exampleNames.map((name, j) => {
-    const p = packages[j % 3],
+    const p = packages[j % 2],
       count = [2, 4, 2, 10, 3, 2, 1, 5][j],
-      date = departures[j % 2].date;
+      date = p.dates[2 + (j % 4)];
     const b = newTrip(p, {
       kind: "booking",
       ref: "ADT-2027-000" + (8 - j),
@@ -76,6 +77,7 @@ function seed() {
     return b;
   });
   return {
+    scheduleVersion: 2,
     bookings,
     packages,
     departures,
@@ -89,7 +91,30 @@ export function read() {
   if (!demo) throw Error("Demo storage disabled");
   if (!localStorage.getItem(key))
     localStorage.setItem(key, JSON.stringify(seed()));
-  return JSON.parse(localStorage.getItem(key));
+  const db = JSON.parse(localStorage.getItem(key));
+  if (!db.scheduleVersion) {
+    // Retain old booking and invoice snapshots. Never publish legacy sample dates.
+    const initial = seed();
+    db.packages = [
+      ...packages.map((p) => {
+        const old = db.packages.find((x) => x.id === p.id);
+        return { ...p, published: old?.published ?? p.published };
+      }),
+      ...db.packages.filter((x) => !packages.some((y) => y.id === x.id)),
+    ];
+    db.departures = [
+      ...initial.departures,
+      ...db.departures.filter((d) => !packages.some((p) => p.id === d.id)),
+    ];
+    db.scheduleVersion = 2;
+    localStorage.setItem(key, JSON.stringify(db));
+  }
+  for (const p of db.packages)
+    p.dates = db.departures
+      .filter((x) => x.id === p.id)
+      .map((x) => x.date)
+      .sort();
+  return db;
 }
 export function update(fn) {
   const db = read(),
@@ -111,7 +136,12 @@ export function create(data) {
     let record = { ...data, ref, status: "Pending", created: now() };
     if (data.kind === "booking") {
       const p = db.packages.find((p) => p.id === data.packageId && p.published);
-      if (!p || !data.date.startsWith(p.year + "-"))
+      if (
+        !p ||
+        data.date < today() ||
+        !p.deposit ||
+        !p.dates.includes(data.date)
+      )
         throw Error("Package unavailable for this date.");
       record = newTrip(p, record);
       db.bookings.unshift(record);
@@ -130,7 +160,11 @@ export function amend(db, b, d) {
   if (["Completed", "Cancelled", "Declined"].includes(b.status))
     throw Error("Closed booking");
   const q = price(b.p, +d.count, +d.rooms);
-  if (!d.date.startsWith(b.p.year + "-") || q.total < paid(b))
+  if (
+    (b.date !== d.date &&
+      !db.departures.some((x) => x.id === b.p.id && x.date === d.date)) ||
+    q.total < paid(b)
+  )
     throw Error("Check year or issue a refund first.");
   if (
     d.status === "Completed" &&
