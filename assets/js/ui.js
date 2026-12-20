@@ -1,4 +1,5 @@
 const paths = {
+  document:"M5 3h10l4 4v14H5zM14 3v5h5M9 12h6M9 16h6",
   arrow: "M4 12h16m-7-7 7 7-7 7",
   next: "M9 6l6 6-6 6",
   back: "M15 6l-6 6 6 6",

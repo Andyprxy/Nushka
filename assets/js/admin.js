@@ -1,4 +1,4 @@
-import { dateSelect, upcoming } from "./schedule.js";
+import { dateSelect, upcoming, range } from "./schedule.js";
 import { sitePath } from "./site-path.js";
 import { requireStaff } from "./auth.js";
 import {
@@ -28,43 +28,40 @@ import {
 } from "./ui.js";
 import { paid, due, paymentStatus } from "./pricing.js";
 import { booking } from "./booking.js";
-import { issue, documentView } from "./documents.js";
-import { reports, manifest } from "./reports.js";
+import { prepare, showDocument } from "./documents.js";
+import { summary, manifest, progress } from "./reports.js";
 if (requireStaff()) start();
 function start() {
   const pages = {
     "": ["Overview", "grid"],
     bookings: ["Bookings", "bag"],
     customers: ["Customers", "users"],
-    departures: ["Departures", "date"],
-    packages: ["Packages", "pin"],
     payments: ["Payments", "wallet"],
-    invoices: ["Invoices & receipts", "bag"],
-    transport: ["Transport requests", "arrow"],
-    enquiries: ["Custom enquiries", "search"],
-    reports: ["Reports", "grid"],
-    settings: ["Settings", "tick"],
+    invoices: ["Invoices & receipts", "document"],
   };
-  const route = sitePath.split("/")[2],
-    query = new URLSearchParams(location.search);
-  const statuses = [
-    "Pending",
-    "Awaiting payment",
-    "Confirmed",
-    "Completed",
-    "Cancelled",
-    "Declined",
-  ];
+  const previous = sitePath.split("/")[2] || "";
+  const route = Object.hasOwn(pages, previous)
+    ? previous
+    : ["transport", "enquiries"].includes(previous)
+      ? "customers"
+      : "";
+  const query = new URLSearchParams(location.search);
+  const statuses = ["Pending", "Confirmed"];
+  const displayStatus = (b) => (active(b) ? "Confirmed" : "Pending");
   const main = $("main"),
     link = (k, filter = "") => "./admin/" + (k ? k + "/" : "") + filter;
   document.body.insertAdjacentHTML(
     "afterbegin",
-    `<aside><a href="./">${logo}</a><nav>${Object.entries(pages)
+    `<aside><a href="./">${logo}</a><div class="desk-title">Travel desk</div><nav>${Object.entries(
+      pages,
+    )
       .map(
         ([k, [label, icon]]) =>
           `<a class="${route === k ? "chosen" : ""}" href="${link(k)}">${i(icon)} ${label}</a>`,
       )
-      .join("")}<a href="./">${i("out")} Customer site</a></nav></aside>`,
+      .join(
+        "",
+      )}</nav><a class="return" href="./">${i("out")} Customer site</a></aside>`,
   );
   document
     .querySelector("nav .chosen")
@@ -99,240 +96,262 @@ function start() {
       rows.map((b) => [
         open(b),
         `<div class="thumb">${pic(b.p.image)}${esc(b.p.name)}</div>`,
-        b.date,
+        range(b.date, b.p.nights),
         b.count,
         money(b.total),
         money(paid(b)),
         closed(b) ? "—" : money(due(b)),
-        status(b.status),
+        status(displayStatus(b)),
         btn("Open", "view:" + b.ref),
       ]),
     );
   function render() {
     db = read();
-    const all = db.bookings,
-      confirmed = all.filter(active),
-      outstanding = all.filter((b) => !closed(b) && due(b) > 0),
-      groups = [
-        ...new Set([
-          ...db.departures.map((x) => x.id + "|" + x.date),
-          ...all.filter((b) => !closed(b)).map(group),
-        ]),
-      ].sort((a, b) => a.split("|")[1].localeCompare(b.split("|")[1]));
-    const metrics = [
-      ["Total requests", all.length, "bookings", "bag"],
-      [
-        "Pending review",
-        all.filter((b) => b.status === "Pending").length,
-        "bookings/?status=Pending",
-        "clock",
-      ],
-      ["Verified payments", sum(all, paid), "payments", "wallet"],
-      [
-        "Outstanding",
-        sum(outstanding, due),
-        "bookings/?status=Outstanding",
-        "date",
-      ],
-      ["Confirmed", confirmed.length, "bookings/?status=Approved", "tick"],
-      [
-        "Upcoming trips",
-        db.departures.filter((x) => x.date >= today()).length,
-        "departures",
-        "date",
-      ],
-      [
-        "Confirmed guests",
-        count(confirmed),
-        "bookings/?status=Approved",
-        "users",
-      ],
-    ];
-    const cards = metrics.map(
-      ([label, value, url, icon]) =>
-        `<a href="./admin/${url.includes("?") ? url : url + "/"}">${i(icon)}${label}<strong>${value}</strong></a>`,
-    );
-    let html = "",
-      action = "";
-    if (!route || route === "bookings") {
-      action = btn(i("plus") + " New booking", "new", "blue");
-      html =
-        (!route
-          ? '<div class="metrics">' + cards.slice(0, 4).join("") + "</div>"
-          : "") +
-        `<div class="card list"><div class="tools"><h3>${route ? "All bookings" : "Recent bookings"}</h3><input type="search" placeholder="Search bookings" aria-label="Search bookings" id="search">${f("status", "Filter", ["All statuses", ...statuses, "Outstanding", "Approved"], query.get("status") || "All statuses")}${route ? f("departure", "Departure", ["All departures", ...groups], query.get("group")) : ""}</div><div id="rows"></div>${route ? "" : '<a class="all" href="./admin/bookings/">View all bookings →</a>'}</div>` +
-        (!route
-          ? '<div class="metrics">' +
-            cards.slice(4).join("") +
-            "</div>" +
-            reports(db)
-          : "");
-    } else if (route === "customers") {
-      const emails = [
-        ...new Set([...all, ...db.requests].map((b) => b.email.toLowerCase())),
-      ];
-      html = table(
-        ["Customer", "Contact", "Records", "Verified", "Outstanding"],
-        emails.map((email) => {
-          const rows = [...all, ...db.requests].filter(
-              (b) => b.email.toLowerCase() === email,
-            ),
-            trips = rows.filter((b) => b.p);
-          return [
-            esc(rows[0].name),
-            esc(email) + "<sub>" + esc(rows[0].mobile) + "</sub>",
-            rows
-              .map((b) => btn(b.ref, (b.p ? "view:" : "lead:") + b.ref))
-              .join(" · "),
-            sum(trips, paid),
-            sum(
-              trips.filter((b) => !closed(b)),
-              due,
-            ),
-          ];
-        }),
-      );
-    } else if (route === "departures") {
-      action = btn("Add departure", "dep", "blue");
-      html = table(
-        [
-          "Package",
-          "Departure",
-          "Requested",
-          "Confirmed",
-          "Awaiting payment",
-          "Capacity",
-          "Free",
-          "Actions",
-        ],
-        groups.map((key) => {
-          const [id, date] = key.split("|"),
-            cap = db.departures.find(
-              (x) => x.id === id && x.date === date,
-            )?.capacity,
-            rows = filtered(key),
-            n = seats(db, id, date);
-          return [
-            esc(db.packages.find((p) => p.id === id).name),
-            date,
-            count(rows),
-            n,
-            count(rows.filter((b) => b.status === "Awaiting payment")),
-            cap || "Unset",
-            cap ? cap - n : "—",
-            btn("Passengers", "group:" + key) +
-              " · " +
-              btn("Capacity", "dep:" + key),
-          ];
-        }),
-      );
-    } else if (route === "packages") {
-      action = btn("Add package", "package", "blue");
-      html = table(
-        [
-          "Package",
-          "Price",
-          "Nights",
-          "Deposit per person",
-          "Status",
-          "Actions",
-        ],
-        db.packages.map((p) => [
-          esc(p.name),
-          money(p.price),
-          p.nights,
-          p.deposit ? money(p.deposit) : "To confirm",
-          p.published ? "Published" : "Hidden",
-          btn("Edit", "package:" + p.id) +
-            " · " +
-            btn("Departure", "dep:" + p.id),
-        ]),
-      );
-    } else if (route === "payments") {
-      action = btn("Record payment", "pick", "blue");
-      html = table(
-        [
-          "Booking",
-          "Reference",
-          "Date",
-          "Amount",
-          "Method",
-          "Verification",
-          "Notes",
-        ],
-        all.flatMap((b) =>
-          b.transactions.map((t) => [
-            open(b),
-            esc(t.reference),
-            t.date,
-            money(t.amount),
-            t.method,
-            t.by
-              ? esc(t.by) + "<sub>" + t.verified + "</sub>"
-              : btn("Review", "view:" + b.ref),
-            esc(t.notes),
-          ]),
-        ),
-      );
-    } else if (route === "invoices") {
-      action = btn("Issue document", "pick", "blue");
-      html = table(
-        ["Document", "Customer", "Date", "Value", "Balance"],
-        db.documents.map((d) => [
-          btn(d.type + " " + d.no, "doc:" + d.no),
-          open(d.b),
-          d.at,
-          money(d.b.total),
-          money(due(d.b)),
-        ]),
-      );
-    } else if (route === "reports")
-      html = reports(db) + '<div class="metrics">' + cards.join("") + "</div>";
-    else if (route === "settings")
-      html = `<div class="card"><form>${f("operator", "Demo operator", "text", db.operator)}${submit("Save name")}</form><p>Browser-local demonstration only. Use fictional information. Passenger records and capacities are illustrative. Adding a departure publishes it on this browser. Reset removes all local changes.</p>${btn("Reset demonstration", "reset")}</div>`;
-    else
-      html = table(
-        ["Customer", "Requested date", "Destination", "Status", "Action"],
-        db.requests
-          .filter(
-            (r) => r.kind === (route === "transport" ? "transport" : "enquiry"),
-          )
-          .map((r) => [
-            esc(r.name),
-            r.date,
-            esc(r.destination),
-            r.status,
-            btn("Review", "lead:" + r.ref),
-          ]),
-      );
-    main.innerHTML = `<div class="row heading"><div><small>Afrika Dzonga / Demo</small><h1>${route ? pages[route][0] : "Booking overview"}</h1></div>${action}</div>${html}<p class="foot">Demo workspace · Sample records and local changes only</p>`;
-    if ($("#search")) {
-      const filter = () => {
-        const s = $("[name=status]").value,
-          d = $("[name=departure]")?.value;
-        const rows = all.filter(
+    const all = db.bookings.filter((b) => !closed(b)),
+      pending = all.filter((b) => !active(b));
+    const controls = {
+      "": btn(i("plus") + " New booking", "new", "blue"),
+      bookings: btn(i("plus") + " New booking", "new", "blue"),
+      customers: btn("Record payment", "pick:pay", "blue"),
+      payments: btn(i("plus") + " Record payment", "pick:pay", "blue"),
+      invoices:
+        btn("New receipt", "pick:Receipt", "secondary") +
+        btn(i("plus") + " New invoice", "pick:Invoice", "blue"),
+    };
+    const modes = {
+      bookings: ["All bookings", ...statuses],
+      customers: ["All customers", "Outstanding", "Fully paid", "Enquiries"],
+      payments: ["All payments", "Unverified", "Verified", "Refunds"],
+      invoices: ["All documents", "Invoices", "Receipts"],
+    };
+    const oldSearch = $("#search")?.value ?? "",
+      oldMode = $("#mode")?.value || query.get("status");
+    const search = `<div class="searchbox">${i("search")}<input type="search" id="search" aria-label="Search by name or reference" placeholder="Name or reference" value="${esc(oldSearch)}"></div>`;
+    const tools = route
+      ? `<div class="tools">${search}<select id="mode" aria-label="Filter records">${modes[route].map((s) => `<option ${oldMode === s ? "selected" : ""}>${s}</option>`).join("")}</select><span id="matches"></span></div>`
+      : "";
+    main.innerHTML = `<div class="row heading"><div><small>Afrika Dzonga / Demo</small><h1>${route ? pages[route][0] : "Booking overview"}</h1></div><div class="actions">${controls[route]}</div></div>${!route ? summary(all) : ""}
+    <div class="card list">${tools || '<div class="tools"><h3>Recent bookings</h3><a href="./admin/bookings/">View all bookings →</a></div>'}<div id="rows"></div></div><div id="below"></div>
+    <p class="foot">Demo · Changes stay on this browser · ${btn("Reset demo", "reset")}</p>`;
+    const renderRows = () => {
+      const term = ($("#search")?.value || "").trim().toLowerCase(),
+        mode = $("#mode")?.value;
+      const matches = (b, ...extra) =>
+        [b.name, b.email, b.mobile, b.ref, b.p?.name, b.date, ...extra]
+          .join(" ")
+          .toLowerCase()
+          .includes(term);
+      const rows = all.filter((b) => matches(b));
+      const tripName = (b) =>
+        `<div class="thumb">${pic(b.p.image)}<span>${esc(b.p.name)}<sub>${esc(b.p.country)} · ${b.count} travelling</sub></span></div>`;
+      let results = "",
+        n = 0;
+      if (!route) results = bookings(all.slice(0, 5));
+      if (route === "bookings") {
+        const list = rows.filter(
           (b) =>
-            (!d || d === "All departures" || group(b) === d) &&
-            (s === "All statuses" ||
-              b.status === s ||
-              (s === "Outstanding" && outstanding.includes(b)) ||
-              (s === "Approved" && active(b))) &&
-            [b.name, b.email, b.mobile, b.ref, b.p.name, b.date]
-              .join(" ")
-              .toLowerCase()
-              .includes($("#search").value.toLowerCase()),
+            (!query.has("ready") || (b.deposit && paid(b) >= b.deposit)) &&
+            (!query.get("group") || group(b) === query.get("group")) &&
+            (mode === "All bookings" || displayStatus(b) === mode),
         );
-        $("#rows").innerHTML = bookings(route ? rows : rows.slice(0, 6));
-      };
-      main.oninput = filter;
-      filter();
+        n = list.length;
+        results =
+          (query.get("group") || query.has("ready")
+            ? '<a class="all" href="./admin/bookings/">Clear filters</a>'
+            : "") + bookings(list);
+      }
+      if (route === "customers") {
+        const list = rows.filter(
+          (b) =>
+            mode === "All customers" ||
+            (mode === "Fully paid" && !due(b)) ||
+            (mode === "Outstanding" && due(b) > 0),
+        );
+        const leads = db.requests.filter(
+          (r) =>
+            ["All customers", "Enquiries"].includes(mode) &&
+            matches(r, r.destination),
+        );
+        const archived =
+          mode === "All customers"
+            ? db.bookings.filter((b) => closed(b) && matches(b))
+            : [];
+        n = list.length + leads.length + archived.length;
+        results = table(
+          [
+            "Customer / Ref",
+            "Destination",
+            "Travel dates",
+            "Payment progress",
+            "Action",
+          ],
+          [
+            ...list.map((b) => [
+              open(b),
+              tripName(b),
+              range(b.date, b.p.nights),
+              progress(b),
+              due(b)
+                ? btn("Record payment", "pay:" + b.ref)
+                : btn("Receipt", "Receipt:" + b.ref),
+            ]),
+            ...archived.map((b) => [
+              esc(b.name) + "<sub>" + esc(b.ref) + "</sub>",
+              tripName(b),
+              range(b.date, b.p.nights),
+              "Archived · " + esc(b.status),
+              '<a href="mailto:' + encodeURIComponent(b.email) + '">Email</a>',
+            ]),
+            ...leads.map((r) => [
+              btn(esc(r.name) + "<sub>" + r.ref + "</sub>", "lead:" + r.ref),
+              esc(r.destination),
+              r.date,
+              r.kind === "transport" ? "Transport enquiry" : "Custom enquiry",
+              btn("Review", "lead:" + r.ref),
+            ]),
+          ],
+        );
+      }
+      if (route === "payments") {
+        const entries = all
+          .flatMap((b) => b.transactions.map((t, j) => ({ b, t, j })))
+          .filter(
+            ({ b, t }) =>
+              matches(b, t.reference, t.method, t.date) &&
+              (mode === "All payments" ||
+                (mode === "Verified" && t.by) ||
+                (mode === "Unverified" && !t.by) ||
+                (mode === "Refunds" && t.amount < 0)),
+          )
+          .sort((a, b) =>
+            (b.t.recorded || b.t.date).localeCompare(a.t.recorded || a.t.date),
+          );
+        n = entries.length;
+        const suggestions = rows.filter((b) => !closed(b));
+        results =
+          (term && suggestions.length
+            ? `<div class="suggest"><b>Matching bookings</b>${suggestions.map((b) => `<div class="row"><span>${esc(b.name)} · ${b.ref}<sub>${esc(b.p.name)} · ${range(b.date, b.p.nights)} · ${money(due(b))} due</sub></span>${btn("Record payment", "pay:" + b.ref, "secondary")}</div>`).join("")}</div>`
+            : "") +
+          table(
+            [
+              "Guest / Ref",
+              "Payment reference",
+              "Date",
+              "Amount",
+              "Verification",
+              "Action",
+            ],
+            entries.map(({ b, t, j }) => [
+              open(b),
+              esc(t.reference) + "<sub>" + esc(t.method) + "</sub>",
+              t.date,
+              money(t.amount),
+              t.by
+                ? '<span class="badge Confirmed">Verified</span><sub>' +
+                  esc(t.by) +
+                  "</sub>"
+                : status("Unverified"),
+              t.by
+                ? btn("History", "view:" + b.ref)
+                : btn("Verify", "verify:" + j + ":" + b.ref),
+            ]),
+          );
+      }
+      if (route === "invoices") {
+        const docs = db.documents.filter(
+          (d) =>
+            matches(d.b, d.no, d.recipient, d.email) &&
+            (mode === "All documents" || mode === d.type + "s"),
+        );
+        n = docs.length;
+        results = docs.length
+          ? table(
+              ["Document", "Customer / Ref", "Issued", "Amount", "Action"],
+              docs.map((d) => [
+                btn(d.type + " " + d.no, "doc:" + d.no),
+                esc(d.recipient || d.b.name) + "<sub>" + d.b.ref + "</sub>",
+                d.at,
+                money(
+                  d.amount ?? (d.type === "Receipt" ? paid(d.b) : due(d.b)),
+                ),
+                btn("View / PDF", "doc:" + d.no),
+              ]),
+            )
+          : `<div class="empty"><h3>${term || db.documents.length ? "No matching documents" : "Prepare a document"}</h3><p>Choose a booking to fill in the customer, trip and payment details.</p>${btn("Prepare invoice", "pick:Invoice", "blue")}</div>`;
+      }
+      $("#rows").innerHTML = results;
+      if ($("#matches"))
+        $("#matches").textContent = n + " record" + (n === 1 ? "" : "s");
+    };
+    if (route) {
+      $("#search").oninput = renderRows;
+      $("#mode").onchange = renderRows;
     }
-    if (route === "settings")
-      bind($("main form"), (d) => {
-        update((x) => (x.operator = d.operator));
-        render();
-      });
+    renderRows();
+    if (!route) {
+      const groups = [
+        ...new Set(all.filter((b) => b.date >= today()).map(group)),
+      ].sort((a, b) => a.split("|")[1].localeCompare(b.split("|")[1]));
+      $("#below").innerHTML =
+        `<div class="card list scheduled"><div class="tools"><h3>Upcoming departures</h3>${btn("Manage packages", "manage")}${btn("Set capacity", "dep")}</div>${table(
+          [
+            "Trip",
+            "Dates",
+            "Confirmed guests",
+            "Pending guests",
+            "Balance due",
+            "Manifest",
+          ],
+          groups.map((key) => {
+            const rows = filtered(key),
+              b = rows[0],
+              cap = db.departures.find(
+                (d) => d.date === b.date && d.id === b.p.id,
+              )?.capacity;
+            return [
+              esc(b.p.name),
+              range(b.date, b.p.nights),
+              count(rows.filter(active)) + " / " + (cap || "—"),
+              count(rows.filter((r) => !active(r))),
+              sum(rows, due),
+              btn("View group", "group:" + key),
+            ];
+          }),
+        )}</div>`;
+    }
   }
+  function choose(op) {
+    const eligible = db.bookings.filter(
+      (b) => !closed(b) && (op !== "Receipt" || paid(b) > 0),
+    );
+    drawer(
+      op === "pay" ? "Record payment" : "Prepare " + op.toLowerCase(),
+      `<div class="scroll"><label>Find a customer<input type="search" id="pickSearch" placeholder="Name or booking reference"></label><div id="choices"></div></div>`,
+    );
+    const show = () => {
+      const q = $("#pickSearch").value.trim().toLowerCase();
+      $("#choices").innerHTML =
+        eligible
+          .filter((b) =>
+            [b.name, b.ref, b.p.name].join(" ").toLowerCase().includes(q),
+          )
+          .map((b) =>
+            btn(
+              `<span>${esc(b.name)} · ${b.ref}<sub>${esc(b.p.name)} · ${range(b.date, b.p.nights)}</sub><sub>${money(paid(b))} paid · ${money(due(b))} due</sub></span>${i("next")}`,
+              op + ":" + b.ref,
+              "pickrow",
+            ),
+          )
+          .join("") ||
+        "<p>No matching bookings." +
+          (op === "Receipt" ? " Receipts require a verified payment." : "") +
+          "</p>";
+    };
+    $("#pickSearch").oninput = show;
+    show();
+    $("#pickSearch").focus();
+  }
+
   function edit(title, fields, save, label = "Save changes", prefix = "") {
     drawer(
       title,
@@ -356,11 +375,11 @@ function start() {
           `<p>${esc(t.reference)} · ${money(t.amount)} · ${t.date} · ${t.method}<br>${esc(t.notes)} ${t.by ? "Verified by " + esc(t.by) + " · " + t.verified : btn("Verify payment", "verify:" + j)}</p>`,
       )
       .join("");
-    const info = `<h3>${esc(b.name)}</h3>${contact(b)}<h3>${esc(b.p.name)}</h3><p>${esc(b.stay)} · ${esc(b.notes)}</p>${status(b.status)} ${paymentStatus(b)}
- <p>Value ${money(b.total)} · Deposit ${money(b.deposit)}<br>Verified ${money(paid(b))} · Balance ${money(due(b))}</p>
- <div class="actions">${btn("Record payment", "pay:" + ref, "blue")}${btn("Invoice", "Invoice:" + ref)}${btn("Receipt", "Receipt:" + ref)}</div><h3>Payment history</h3>${history || "No payments"}<h3>Reservation</h3>`;
+    const info = `<h3>${esc(b.name)}</h3>${contact(b)}<h3>${esc(b.p.name)}</h3><p>${esc(b.stay)} · ${esc(b.notes)}</p>${status(displayStatus(b))} ${paymentStatus(b)}
+ <div class="balance">${progress(b)}<p>${paid(b) >= b.deposit ? "Deposit secured · " + money(b.deposit) : money(b.deposit - paid(b)) + " still needed for the deposit"}</p></div>
+ <div class="actions">${btn("Record payment", "pay:" + ref, "blue")}${btn("Invoice", "Invoice:" + ref)}${paid(b) > 0 ? btn("Receipt", "Receipt:" + ref) : ""}</div><h3>Payment history</h3>${history || "No payments"}<h3>Reservation</h3>`;
     const fields =
-      f("status", "Booking status", statuses, b.status) +
+      f("status", "Booking status", statuses, displayStatus(b)) +
       dateSelect(
         { ...b.p, dates: db.packages.find((p) => p.id === b.p.id)?.dates },
         "",
@@ -396,7 +415,7 @@ function start() {
   document.onclick = (e) => {
     const a = e.target.closest("[data-act]")?.dataset.act;
     if (!a) return;
-    const [op, key] = a.split(":"),
+    const [op, key, source] = a.split(":"),
       b = db.bookings.find((x) => x.ref === key);
     try {
       if (op === "view") view(key);
@@ -427,16 +446,28 @@ function start() {
             ),
           "Continue",
         );
-      if (op === "pick")
-        edit(
-          "Select a booking",
-          f(
-            "ref",
-            "Guest",
-            db.bookings.map((b) => b.ref + " · " + b.name),
-          ),
-          (d) => view(d.ref.split(" ")[0]),
-          "Open details",
+      if (op === "pick") choose(key);
+      if (op === "manage")
+        drawer(
+          "Manage packages",
+          '<div class="scroll">' +
+            btn("Add package", "package", "blue") +
+            db.packages
+              .map(
+                (p) =>
+                  '<div class="pickrow"><span>' +
+                  esc(p.name) +
+                  "<sub>" +
+                  money(p.price) +
+                  " · " +
+                  (p.published ? "Published" : "Hidden") +
+                  "</sub></span>" +
+                  btn("Edit", "package:" + p.id) +
+                  btn("Dates", "dep:" + p.id) +
+                  "</div>",
+              )
+              .join("") +
+            "</div>",
         );
       if (op === "pay")
         edit(
@@ -470,6 +501,7 @@ function start() {
             view(key);
           },
           "Record for verification",
+          `<h3>${esc(b.name)}</h3><b>${b.ref}</b><p>${esc(b.p.name)} · ${range(b.date, b.p.nights)}</p>${progress(b)}<p>Required deposit · ${money(b.deposit)}</p>`,
         );
       if (
         op === "verify" &&
@@ -477,7 +509,7 @@ function start() {
           "Have you checked the actual transaction independently of the proof of payment?",
         )
       ) {
-        const ref = dialog.dataset.ref,
+        const ref = source || dialog.dataset.ref,
           t = db.bookings.find((y) => y.ref === ref).transactions[key];
         update((x) =>
           transaction(
@@ -489,19 +521,8 @@ function start() {
         render();
         view(ref);
       }
-      if (["Invoice", "Receipt"].includes(op)) {
-        const d = update((x) =>
-          issue(
-            x,
-            x.bookings.find((y) => y.ref === key),
-            op,
-          ),
-        );
-        render();
-        drawer(d.no, documentView(d));
-      }
-      if (op === "doc")
-        drawer(key, documentView(db.documents.find((d) => d.no === key)));
+      if (["Invoice", "Receipt"].includes(op)) prepare(key, op, render);
+      if (op === "doc") showDocument(db.documents.find((d) => d.no === key));
       if (op === "print") window.print();
       if (
         op === "reset" &&
@@ -548,7 +569,7 @@ function start() {
         const rows = filtered(key);
         drawer(
           "Passenger groups",
-          `<div class="scroll"><div class="sheet"><h3>${esc(db.packages.find((p) => p.id === key.split("|")[0]).name)} · ${key.split("|")[1]}</h3>${rows.map((b) => `<p>${open(b)} · ${b.status} · ${b.count} guests<br>${esc(b.stay)} · ${b.rooms} private · ${esc(b.notes)}<br>Deposit ${money(b.deposit)} · Paid ${money(paid(b))} · Due ${money(due(b))}</p>`).join("")}</div><div class="actions">${btn("Export CSV", "csv:" + key)}${btn("Print", "print")}<a href="./admin/bookings/?group=${encodeURIComponent(key)}">Filter bookings</a></div></div>`,
+          `<div class="scroll"><div class="sheet"><h3>${esc(db.packages.find((p) => p.id === key.split("|")[0]).name)} · ${key.split("|")[1]}</h3>${rows.map((b) => `<p>${open(b)} · ${displayStatus(b)} · ${b.count} guests<br>${esc(b.stay)} · ${b.rooms} private · ${esc(b.notes)}<br>Deposit ${money(b.deposit)} · Paid ${money(paid(b))} · Due ${money(due(b))}</p>`).join("")}</div><div class="actions">${btn("Export CSV", "csv:" + key)}${btn("Print", "print")}<a href="./admin/bookings/?group=${encodeURIComponent(key)}">Filter bookings</a></div></div>`,
         );
       }
       if (op === "csv") manifest(filtered(key));

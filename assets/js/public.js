@@ -271,7 +271,7 @@ const pages = {
   faq,
   gallery: grid(Object.keys(photos).map((k) => pic(k))),
   privacy:
-    "<p>We request contact and travel details to prepare your quotation and manage your trip. Avoid identity documents, banking and health information. Contact us for access, corrections or deletion. In demo mode, details remain on this browser until reset through the staff settings. Use fictional information only.</p>" +
+    "<p>We request contact and travel details to prepare your quotation and manage your trip. Avoid identity documents, banking and health information. Contact us for access, corrections or deletion. In demo mode, details remain on this browser until reset through the staff portal. Use fictional information only.</p>" +
     help,
   terms:
     "<p>Requests are subject to a written quotation, availability and verified payment. Sharing assumptions, inclusions, private rooms, payment dates and cancellation terms must be agreed before payment. Demo submissions create no reservation or obligation.</p>" +

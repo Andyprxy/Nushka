@@ -55,7 +55,7 @@ function seed() {
     b.status = [
       "Pending",
       "Confirmed",
-      "Awaiting payment",
+      "Pending",
       "Confirmed",
       "Pending",
       "Confirmed",
@@ -67,7 +67,14 @@ function seed() {
     if (active(b))
       b.transactions.push({
         reference: "EX-" + j,
-        amount: j === 5 ? b.total : b.deposit,
+        amount:
+          j === 5
+            ? b.total
+            : j === 3
+              ? Math.round(b.total * 0.6)
+              : j === 1
+                ? Math.round(b.total * 0.45)
+                : b.deposit,
         method: "EFT",
         by: "Demo desk",
         verified: b.created,
@@ -109,6 +116,8 @@ export function read() {
     db.scheduleVersion = 2;
     localStorage.setItem(key, JSON.stringify(db));
   }
+  for (const b of db.bookings)
+    if (b.status === "Awaiting payment") b.status = "Pending";
   for (const p of db.packages)
     p.dates = db.departures
       .filter((x) => x.id === p.id)
@@ -157,6 +166,8 @@ export function seats(db, id, date, except = "") {
     .reduce((n, b) => n + b.count, 0);
 }
 export function amend(db, b, d) {
+  if (!["Confirmed", "Pending"].includes(d.status))
+    throw Error("Choose Pending or Confirmed.");
   if (["Completed", "Cancelled", "Declined"].includes(b.status))
     throw Error("Closed booking");
   const q = price(b.p, +d.count, +d.rooms);
@@ -178,9 +189,7 @@ export function amend(db, b, d) {
       !d.available ||
       seats(db, b.p.id, d.date, b.ref) + Number(d.count) > dep.capacity
     )
-      throw Error(
-        "Check availability and scheduled capacity under Departures.",
-      );
+      throw Error("Confirm availability and check the scheduled capacity.");
     if (!q.deposit || paid(b) < q.deposit)
       throw Error("Verify the required deposit first.");
   }
@@ -214,7 +223,7 @@ export function transaction(db, b, d) {
       throw Error("Invalid payment amount or status");
     Object.assign(existing, { by: db.operator, verified: now() });
     if (paid(b) < b.deposit && active(b)) {
-      b.status = "Awaiting payment";
+      b.status = "Pending";
       b.available = false;
     }
   } else {
