@@ -1,0 +1,331 @@
+body {
+  background: #f4f6fa;
+  font-size: 14px;
+}
+aside {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 224px;
+  background: var(--navy);
+  padding: 20px 14px;
+  color: white;
+  overflow: auto;
+}
+aside .logo {
+  margin: 0 auto 24px;
+  width: 90px;
+}
+nav a {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 14px;
+  border-radius: 9px;
+  font-weight: 400;
+  color: #d7e4f5;
+}
+nav a:hover,
+.chosen {
+  background: #1a3961;
+  color: white;
+  text-decoration: none;
+}
+.chosen svg {
+  color: var(--orange);
+}
+main {
+  margin-left: 224px;
+  padding: 3.2vw;
+}
+h1 {
+  margin: 0;
+}
+h3 {
+  font: 700 20px DM;
+  letter-spacing: -0.03em;
+}
+.metrics,
+.charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 16px;
+  margin: 28px 0;
+}
+.metrics a,
+.card,
+.overflow {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  box-shadow: 0 4px 12px #11325404;
+}
+.metrics a,
+.card {
+  padding: 22px;
+}
+.metrics a {
+  font-size: 15px;
+}
+.metrics a:first-child {
+  background: var(--blue);
+  color: white;
+}
+.metrics svg {
+  float: right;
+  background: #fff1dd;
+  color: #9e5503;
+  box-sizing: content-box;
+  padding: 9px;
+  border-radius: 10px;
+}
+.metrics strong {
+  display: block;
+  font-size: clamp(23px, 2.1vw, 40px);
+  margin-top: 10px;
+}
+.list {
+  padding: 0;
+  overflow: hidden;
+}
+.list .overflow {
+  border: 0;
+  border-radius: 0;
+}
+.overflow {
+  overflow: auto;
+  margin-top: 20px;
+}
+.list .overflow {
+  margin: 0;
+}
+.tools {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 18px 22px;
+}
+.tools h3 {
+  margin-right: auto;
+}
+.tools label {
+  font-size: 0;
+  margin: 0;
+}
+.tools input,
+.tools select {
+  width: 180px;
+  margin: 0;
+  height: 42px;
+  font-size: 14px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+td,
+th {
+  padding: 17px 10px;
+  border-bottom: 1px solid #e9ecf2;
+}
+th {
+  background: #f7f9fc;
+  color: #536379;
+}
+td:first-child,
+th:first-child {
+  padding-left: 20px;
+}
+td:last-child {
+  padding-right: 20px;
+}
+td button {
+  text-align: left;
+  color: var(--blue);
+}
+sub {
+  display: block;
+  color: #566880;
+  font-size: 12px;
+  font-weight: 400;
+  margin-top: 4px;
+}
+.thumb {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.thumb img {
+  height: 38px;
+  width: 42px;
+  border-radius: 8px;
+}
+.badge {
+  display: inline-block;
+  padding: 6px 11px;
+  font-size: 12px;
+  font-weight: bold;
+  border-radius: 18px;
+  background: #fff2d9;
+  color: #8a4f00;
+}
+.Confirmed,
+.Completed {
+  background: #def6eb;
+  color: #00654c;
+}
+.Cancelled,
+.Declined {
+  background: #ffe7e3;
+  color: #992107;
+}
+.all,
+.empty,
+.foot {
+  display: block;
+  text-align: center;
+  margin: 18px;
+  color: var(--blue);
+}
+.foot {
+  color: #526174;
+}
+progress {
+  width: 100%;
+  margin: 6px 0 15px;
+  accent-color: var(--blue);
+}
+.sheet {
+  margin-bottom: 28px;
+}
+.sheet hr {
+  border: 1px solid var(--blue);
+  margin: 20px 0;
+}
+.sheet h2 {
+  font-size: 26px;
+}
+@media (max-width: 1150px) {
+  aside {
+    position: static;
+    width: 100%;
+    padding: 10px;
+    display: flex;
+    align-items: center;
+  }
+  aside .logo {
+    width: 54px;
+    margin: 0 12px 0 0;
+  }
+  aside > a {
+    flex: none;
+  }
+  nav {
+    display: flex;
+    overflow: auto;
+  }
+  nav a {
+    flex: none;
+  }
+  main {
+    margin: 0;
+    padding: 24px 4%;
+  }
+}
+@media screen and (max-width: 900px) {
+  .metrics {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin: 18px 0;
+  }
+  .metrics a {
+    padding: 13px;
+    font-size: 13px;
+  }
+  .metrics svg {
+    display: none;
+  }
+  .metrics strong {
+    font-size: clamp(17px, 4vw, 24px);
+  }
+  .heading,
+  .tools {
+    flex-wrap: wrap;
+  }
+  .tools > * {
+    flex: 1 1 100%;
+  }
+  .tools input,
+  .tools select {
+    width: 100%;
+  }
+  .overflow thead {
+    display: none;
+  }
+  .overflow :is(table, tbody, tr, td) {
+    display: block;
+  }
+  .overflow tr {
+    border-top: 5px solid #eef2f8;
+    padding: 12px;
+  }
+  .overflow td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border: none;
+    padding: 5px 0;
+    gap: 9px;
+    text-align: right;
+    flex-wrap: wrap;
+  }
+  .overflow td:before {
+    content: attr(data-label);
+    color: #5c7088;
+  }
+  .overflow button {
+    text-align: right;
+  }
+  .sheet td,
+  .sheet th {
+    padding: 6px 2px;
+  }
+}
+@page {
+  size: A4;
+  margin: 16mm;
+}
+@media print {
+  body:has(dialog[open]) {
+    overflow: visible;
+    background: white;
+  }
+  aside,
+  main,
+  .bar,
+  .sheet ~ * {
+    display: none !important;
+  }
+  dialog[open],
+  dialog .scroll {
+    position: static;
+    display: block;
+    overflow: visible;
+    width: 100%;
+    height: auto;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    animation: none;
+  }
+  dialog::backdrop {
+    background: none;
+    backdrop-filter: none;
+  }
+  .sheet p,
+  tr {
+    break-inside: avoid;
+  }
+}

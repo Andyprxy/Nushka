@@ -1,4 +1,2 @@
 User-agent: *
-Allow: /
-Disallow: /_setup/
-Sitemap: https://automania.cloud/sitemap.xml
+Disallow: /

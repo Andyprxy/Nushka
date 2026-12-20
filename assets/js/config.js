@@ -1,24 +1,74 @@
-// Public connection settings. Enter only the public HTTPS webhook bases here.
-// Example shape: https://YOUR-N8N-HOST/webhook (or /webhook-test for test).
-// Staff passwords, database credentials and tokens belong on the backend.
-export const config = Object.freeze({
-  mode: 'demo',
-  // demo | test | production
-  bases: {
-    test: '',
-    production: ''
-  },
-  paths: {
-    enquiry: 'automania/enquiries',
-    login: 'automania/studio/login',
-    records: 'automania/studio/records',
-    save: 'automania/studio/save',
-    logout: 'automania/studio/logout'
-  },
-  timeoutMs: 18000,
-  consentVersion: '2026-11-25',
-  contact: {
-    email: 'info@automania.cloud',
-    whatsapp: 'https://wa.me/27616520417'
-  }
-});
+export const mode = "demo",
+  base = "https://engine.automania.cloud",
+  ready = false;
+export const business = {
+  name: "Afrika Dzonga Travel & Tours (Pty) Ltd",
+  email: "info@afrikadzongatravel.co.za",
+  phone: "27799138831",
+};
+export const paths = Object.fromEntries(
+  [
+    "booking/create",
+    "transport/create",
+    "enquiry/create",
+    "packages",
+    "departures",
+    "admin/dashboard",
+    "admin/bookings",
+    "admin/customers",
+    "admin/payments",
+    "admin/booking/update",
+    "admin/payment/record",
+    "admin/payment/verify",
+    "admin/package/save",
+    "admin/departure/save",
+    "admin/departures",
+    "admin/requests",
+    "admin/documents",
+    "admin/request/update",
+    "admin/document/issue",
+  ].map((p) => [p, "/" + p]),
+);
+export const packages = [
+  [
+    "maputo-ponta",
+    "Maputo & Ponta D’Ouro",
+    "ponta",
+    3850,
+    2,
+    "Pair the cafés and avenues of Maputo with a barefoot weekend on the southern coast.",
+  ],
+  [
+    "maputo-bilene",
+    "Maputo & Bilene",
+    "bilene",
+    4850,
+    2,
+    "Follow the coast north from the capital to the calm lagoon and white sands of Bilene.",
+  ],
+  [
+    "mozambique-trio",
+    "Maputo, Ponta D’Ouro & Bilene",
+    "coast",
+    5500,
+    3,
+    "Explore two sides of the Mozambique coast with a city break in between.",
+  ],
+].map(([id, name, image, price, nights, description], idx) => ({
+  id,
+  name,
+  image,
+  price: price * 100,
+  nights,
+  description,
+  country: "Mozambique",
+  year: 2027,
+  deposit: [50000, 75000, 100000][idx],
+  threshold: 10,
+  discount: 5,
+  supplement: 75000,
+  transport: "To be confirmed",
+  includes: "Shared accommodation basis",
+  excludes: "Other inclusions and exclusions on quotation",
+  published: true,
+}));

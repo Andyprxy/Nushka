@@ -1,0 +1,60 @@
+{
+  "name": "ADT staging POST transport/create",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false
+  },
+  "nodes": [
+    {
+      "name": "Request",
+      "id": "84142602-40aa-4ca4-80ae-e34c88887aaf",
+      "webhookId": "94e34663-fdf4-42b9-a83d-b359216a3b64",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "adt/transport/create",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {}
+      }
+    },
+    {
+      "name": "Dedicated Postgres",
+      "id": "e35d6311-e4ec-419a-8a1c-f4cf234beac1",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        280,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select (result).* from jsonb_to_record(submit_request('transport',$1::jsonb)) as result(ref text, submission uuid, persisted boolean, status text)",
+        "options": {
+          "queryReplacement": "={{ [JSON.stringify($json.body)] }}"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Request": {
+      "main": [
+        [
+          {
+            "node": "Dedicated Postgres",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

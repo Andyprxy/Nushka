@@ -1,0 +1,58 @@
+{
+  "name": "ADT staging GET departures",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false
+  },
+  "nodes": [
+    {
+      "name": "Request",
+      "id": "adee6f9b-2b0d-4ea8-949c-0aaf0768d428",
+      "webhookId": "c46ff528-e55f-44b3-81dd-72b878310b83",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "adt/departures",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {}
+      }
+    },
+    {
+      "name": "Dedicated Postgres",
+      "id": "d83ee3ff-7653-448e-87d9-77e0a92d359e",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        280,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select coalesce(jsonb_agg(jsonb_build_object('packageId',package_id,'date',travel_date,'available',capacity-reserved) order by travel_date),'[]'::jsonb) as departures from departures d join packages p on p.id=d.package_id where published and travel_date>=current_date",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Request": {
+      "main": [
+        [
+          {
+            "node": "Dedicated Postgres",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

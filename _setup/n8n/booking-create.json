@@ -1,0 +1,60 @@
+{
+  "name": "ADT staging POST booking/create",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false
+  },
+  "nodes": [
+    {
+      "name": "Request",
+      "id": "9a41edb0-fc1f-4d07-afd9-17852213d8c6",
+      "webhookId": "e64a9374-8049-422c-9db3-cee472e47c22",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "adt/booking/create",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {}
+      }
+    },
+    {
+      "name": "Dedicated Postgres",
+      "id": "fba1d577-eac3-413b-8035-900e8588534a",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        280,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select (result).* from jsonb_to_record(submit_request('booking',$1::jsonb)) as result(ref text, submission uuid, persisted boolean, status text)",
+        "options": {
+          "queryReplacement": "={{ [JSON.stringify($json.body)] }}"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Request": {
+      "main": [
+        [
+          {
+            "node": "Dedicated Postgres",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
