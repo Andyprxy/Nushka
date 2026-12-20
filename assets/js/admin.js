@@ -1,6 +1,6 @@
 import { mode } from "./config.js";
 import { bootstrap, syncEntry } from "./store.js";
-import { testing, unlock } from "./api.js";
+import { testing } from "./api.js";
 import { dateSelect, upcoming, range } from "./schedule.js";
 import { sitePath } from "./site-path.js";
 import { requireStaff } from "./auth.js";
@@ -36,12 +36,20 @@ import { prepare, showDocument, openReceipt } from "./documents.js";
 import { summary, manifest, progress } from "./reports.js";
 if (testing) {
   const main = $("main");
-  main.innerHTML = `<form id="connect" class="card"><small>Afrika Dzonga · Test</small><h1>Travel desk</h1><label>Test access key<input type="password" autocomplete="off" required name="key"></label><button class="blue">Load bookings</button><p role="alert"></p></form>`;
-  bind($("#connect"), async (d) => {
-    unlock(d.key);
-    await bootstrap();
+  async function loadDesk() {
+    main.innerHTML =
+      '<div id="connect" class="card" role="status"><h1>Travel desk</h1><p>Loading bookings and payments…</p></div>';
+    try {
+      await bootstrap();
+    } catch {
+      main.innerHTML =
+        '<div id="connect" class="card"><h1>Travel desk</h1><p role="alert">Could not load bookings. Check the admin sniffer test listener and your network access.</p><button class="blue" id="retryDesk">Try again</button></div>';
+      $("#retryDesk").onclick = loadDesk;
+      return;
+    }
     start();
-  });
+  }
+  loadDesk();
 } else if (requireStaff()) start();
 function start() {
   if (testing) document.body.classList.add("sheet-test");
@@ -234,7 +242,7 @@ function start() {
       : "";
     main.innerHTML = `<div class="row heading"><div><small>Afrika Dzonga / Travel desk</small><h1>${route ? pages[route][0] : "Booking overview"}</h1></div><div class="actions">${controls[route]}</div></div>${!route ? summary(all) : ""}
     <div class="card list">${tools || '<div class="tools"><h3>Recent bookings</h3><a href="./admin/bookings/?status=All+bookings">View all bookings →</a></div>'}<div id="rows"></div></div><div id="below"></div>
-    <p class="foot">${testing ? "Test workspace · Documents last until reload · " + btn("Refresh data", "reload") + " · " + btn("Sign out", "logout") : "Changes stay on this browser · " + btn("Reset records", "reset")}</p>`;
+    <p class="foot">${testing ? "Test workspace · Documents last until reload · " + btn("Refresh data", "reload") : "Changes stay on this browser · " + btn("Reset records", "reset")}</p>`;
     const renderRows = () => {
       const term = ($("#search")?.value || "").trim().toLowerCase(),
         mode = $("#mode")?.value;
@@ -612,10 +620,6 @@ function start() {
         return;
       }
       if (["view", "record"].includes(op) && b) markRead(b);
-      if (testing && op === "logout") {
-        location.reload();
-        return;
-      }
       if (testing && op === "reload") {
         await bootstrap();
         render();
