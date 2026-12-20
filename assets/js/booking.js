@@ -78,7 +78,7 @@ export function booking(kind, p, initial = 2, month = "", refresh) {
         f("interests", "Travel interests");
   drawer(
     title,
-    `<form id="request"><div class="scroll">${demo ? '<small class="notice">Saved on this device only · Contact us to book</small>' : ""}${details}
+    `<form id="request"><div class="scroll">${demo ? '<small class="notice">Saved on this device only · Contact us to book</small>' : '<small class="notice">Test booking · Use fictional details only</small>'}${details}
  <h3>Contact details</h3>${f("name", "Full name", "text", "", "required minlength=2 maxlength=100 autocomplete=name")}<div class="two">${f("mobile", "Mobile number", "tel", "", 'required pattern="[+]?[0-9 ]{8,18}" autocomplete=tel')}${f("email", "Email address", "email", "", "required autocomplete=email")}</div>
  ${f("notes", "Special requests (optional)", "text", "", "maxlength=600")}
  ${trip ? '<h3>Estimated price</h3><div id="bill"></div><p>Pay the balance in monthly instalments and send proof of payment via WhatsApp. Your request is subject to availability and a final quote.</p>' : ""}
@@ -137,7 +137,7 @@ export function booking(kind, p, initial = 2, month = "", refresh) {
     if (!dialog.open || !form.isConnected) return;
     drawer(
       "Request received",
-      `<div class="scroll"><h3>${esc(result.ref)}</h3><p>Pending review. ${demo ? "Saved on this browser only. No notification was sent." : "Our team will review your request."} No reservation has been confirmed.</p>${refresh ? btn("View bookings", "done", "primary") : demo ? '<a href="./admin/">Open travel desk →</a>' : ""}</div>`,
+      `<div class="scroll"><h3>${esc(result.ref)}</h3><p>Pending review. ${demo ? "Saved on this browser only. No notification was sent." : "Saved in the test spreadsheet."} No reservation has been confirmed.</p>${refresh ? btn(demo ? "View bookings" : "Refresh bookings", "done", "primary") : demo ? '<a href="./admin/">Open travel desk →</a>' : ""}</div>`,
     );
     if (refresh)
       $("[data-act=done]").onclick = () => {

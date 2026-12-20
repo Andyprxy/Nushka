@@ -34,13 +34,29 @@ function trend(all) {
     62 + j * 70,
     163 - (145 * value) / top,
   ]);
-  const line = xy.map((v) => v.join(",")).join(" ");
+  // Limit the tangent at each weekly sample to avoid creating false peaks.
+  const delta = xy.slice(1).map((v, j) => v[1] - xy[j][1]);
+  const tangent = xy.map((_, j) => {
+    const a = delta[j - 1] ?? delta[0],
+      b = delta[j] ?? delta.at(-1);
+    return a * b > 0 ? (2 * a * b) / (a + b) : 0;
+  });
+  const line =
+    "M" +
+    xy[0].join(",") +
+    xy
+      .slice(1)
+      .map(
+        ([x, y], j) =>
+          ` C${xy[j][0] + 70 / 3},${xy[j][1] + tangent[j] / 3} ${x - 70 / 3},${y - tangent[j + 1] / 3} ${x},${y}`,
+      )
+      .join("");
   return `<div class="card trend"><div class="row"><h3>Payments over time</h3><sub>Last 8 weeks</sub></div><p>Cumulative payments after refunds</p>
  <svg viewBox="0 0 590 198" class="chart" role="img" aria-label="${points.map((p) => p.date + " " + money(p.value)).join(", ")}">
  <defs><linearGradient id="wash" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#2772dc" stop-opacity=".28"/><stop offset="1" stop-color="#2772dc" stop-opacity=".015"/></linearGradient></defs>
  ${[0, 1, 2, 3, 4].map((n) => `<path d="M62 ${163 - n * 36.25}h491" stroke="#e1e9f4" stroke-dasharray="4 4"/><text x="0" y="${167 - n * 36.25}">${n ? "R" + new Intl.NumberFormat("en", { notation: "compact" }).format((n * top) / 400) : "R0"}</text>`).join("")}
- <polygon points="62,163 ${line} 552,163" fill="url(#wash)"/>
- <polyline points="${line}" stroke="#1461be" stroke-width="3"/>
+ <path d="${line} L552,163 L62,163 Z" fill="url(#wash)"/>
+ <path d="${line}" stroke-linecap="round" fill="none" stroke="#1461be" stroke-width="3"/>
  ${xy.map(([x, y], j) => `<circle cx="${x}" cy="${y}" r="4.5" stroke="#1461be" stroke-width="2.5" fill="white"><title>${points[j].date} · ${money(points[j].value)}</title></circle><text x="${x}" y="189" text-anchor="middle">${points[j].date}</text>`).join("")}</svg></div>`;
 }
 export function summary(all) {
@@ -56,7 +72,7 @@ export function summary(all) {
       "Total bookings",
       all.length,
       sum(all, (b) => b.count) + " travellers",
-      "bookings/",
+      "bookings/?status=All+bookings",
       "bag",
     ],
     [

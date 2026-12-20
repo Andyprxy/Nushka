@@ -1,7 +1,7 @@
 import { today } from "./ui.js";
 import { packages } from "./config.js";
 import { price, paid, due } from "./pricing.js";
-import { demo } from "./api.js";
+import { demo, testing, request } from "./api.js";
 const key = "adt:desk:v1";
 export const active = (b) => ["Confirmed", "Completed"].includes(b.status);
 const exampleNames = [
@@ -120,7 +120,76 @@ function seed() {
     seq: 8,
   };
 }
+let cache;
+function valid(b) {
+  if (
+    !b ||
+    !/^ADT-\d{4}-\d+$/.test(b.ref) ||
+    !b.customerId ||
+    !Array.isArray(b.transactions) ||
+    !Number.isSafeInteger(b.total) ||
+    !Number.isSafeInteger(b.count) ||
+    !Number.isSafeInteger(b.rooms) ||
+    !b.p ||
+    !Number.isSafeInteger(b.p.nights) ||
+    !packages.some((p) => p.id === b.p.id) ||
+    !["Pending", "Confirmed"].includes(b.status) ||
+    paid(b) !== b.net ||
+    active(b) !== b.net >= b.deposit
+  )
+    throw Error("Invalid booking snapshot.");
+  return b;
+}
+export async function bootstrap() {
+  const result = await request("sniffer");
+  if (
+    !Array.isArray(result.bookings) ||
+    !Array.isArray(result.requests) ||
+    !result.requests.every((x) => /^ADT-\d{4}-\d+$/.test(x.ref))
+  )
+    throw Error("Unexpected sniffer response");
+  cache = {
+    packages,
+    departures: packages.flatMap((p) =>
+      p.dates.map((date) => ({ date, id: p.id, capacity: 24 })),
+    ),
+    bookings: result.bookings.map(valid),
+    requests: result.requests,
+    documents: cache?.documents || [],
+    operator: "Travel desk",
+    asOf: result.asOf,
+  };
+}
+export async function syncEntry(b, d, id) {
+  const result = d
+    ? await request("payment", {
+        bookingId: b.ref,
+        customerId: b.customerId,
+        paymentId: id,
+        version: b.transactions.length,
+        amountCents: Math.round(+d.amount * 100),
+        method: d.method,
+        date: d.date,
+        reference: d.reference,
+        notes: d.notes,
+      })
+    : await request("history", null, b.ref);
+  const next = valid(result.booking);
+  if (
+    next.ref !== b.ref ||
+    next.customerId !== b.customerId ||
+    (d &&
+      (result.paymentId !== id ||
+        !next.transactions.some((t) => t.paymentId === id)))
+  )
+    throw Error("Check this payment in Sheets before retrying.");
+  const i = cache.bookings.findIndex((x) => x.ref === b.ref);
+  if (i < 0 || next.transactions.length < cache.bookings[i].transactions.length)
+    throw Error("Refresh the desk.");
+  cache.bookings[i] = next;
+}
 export function read() {
+  if (testing) return structuredClone(cache);
   if (!demo) throw Error("Local storage disabled");
   if (!localStorage.getItem(key))
     localStorage.setItem(key, JSON.stringify(seed()));
@@ -164,6 +233,7 @@ export function read() {
     if (b.status === "Awaiting payment") b.status = "Pending";
   // Restore previously funded bookings without posting old uncounted entries.
   for (const b of db.bookings) {
+    b.customerId ??= "CUS-" + b.ref.slice(4);
     if (b.status === "Pending" && funded(b) && hasRoom(db, b)) {
       b.status = "Confirmed";
       b.available = true;
@@ -179,7 +249,8 @@ export function read() {
 export function update(fn) {
   const db = read(),
     result = fn(db);
-  localStorage.setItem(key, JSON.stringify(db));
+  if (testing) cache = db;
+  else localStorage.setItem(key, JSON.stringify(db));
   return result;
 }
 export function reset() {
@@ -193,7 +264,13 @@ export function create(data) {
     if (existing) return existing;
     const ref =
       "ADT-" + data.date.slice(0, 4) + "-" + String(++db.seq).padStart(4, "0");
-    let record = { ...data, ref, status: "Pending", created: now() };
+    let record = {
+      ...data,
+      ref,
+      customerId: "CUS-" + crypto.randomUUID(),
+      status: "Pending",
+      created: now(),
+    };
     if (data.kind === "booking") {
       const p = db.packages.find((p) => p.id === data.packageId && p.published);
       if (

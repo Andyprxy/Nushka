@@ -1,33 +1,18 @@
-export const mode = "demo",
-  base = "https://engine.automania.cloud",
-  ready = false;
+export const mode = "test",
+  base = "https://engine.automania.cloud";
 export const business = {
   name: "Afrika Dzonga Travel & Tours (Pty) Ltd",
   email: "info@afrikadzongatravel.co.za",
   phone: "27799138831",
 };
-export const paths = Object.fromEntries(
-  [
-    "booking/create",
-    "transport/create",
-    "enquiry/create",
-    "packages",
-    "departures",
-    "admin/dashboard",
-    "admin/bookings",
-    "admin/customers",
-    "admin/payments",
-    "admin/booking/update",
-    "admin/payment/record",
-    "admin/package/save",
-    "admin/departure/save",
-    "admin/departures",
-    "admin/requests",
-    "admin/documents",
-    "admin/request/update",
-    "admin/document/issue",
-  ].map((p) => [p, "/" + p]),
-);
+export const paths = {
+  "booking/create": "/webhook-test/adt-booking",
+  "transport/create": "/webhook-test/adt-transport",
+  "enquiry/create": "/webhook-test/adt-enquiry",
+  sniffer: "/webhook-test/adt-sniffer",
+  payment: "/webhook-test/adt-payment",
+  history: "/webhook-test/adt-history",
+};
 business.tel = "27115288073";
 business.socials = {
   Facebook: "https://www.facebook.com/afrikadzongatravels/",

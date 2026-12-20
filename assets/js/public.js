@@ -57,7 +57,7 @@ document.body.insertAdjacentHTML(
 );
 document.body.insertAdjacentHTML(
   "beforeend",
-  `<footer><div class="wrap grid"><div>${logo}<p>${co.name}</p>${demo ? '<a href="./admin/">Staff portal →</a>' : ""}</div><div>${links(nav)}</div><div>${links({ experiences: "Experiences", gallery: "Gallery", faq: "FAQs", privacy: "Privacy", terms: "Terms" })}${contact}</div></div><div class="wrap">${socials}</div></footer>`,
+  `<footer><div class="wrap grid"><div>${logo}<p>${co.name}</p>${'<a href="./admin/">Staff portal →</a>'}</div><div>${links(nav)}</div><div>${links({ experiences: "Experiences", gallery: "Gallery", faq: "FAQs", privacy: "Privacy", terms: "Terms" })}${contact}</div></div><div class="wrap">${socials}</div></footer>`,
 );
 const menu = $("#menu");
 menu.onclick = () => {
@@ -272,7 +272,7 @@ const pages = {
   faq,
   gallery: grid(Object.keys(photos).map((k) => pic(k))),
   privacy:
-    "<p>We request contact and travel details to prepare your quotation and manage your trip. Avoid identity documents, banking and health information. Contact us for access, corrections or deletion. Submitted details remain on this browser until reset through the staff portal. Contact us directly to arrange travel.</p>" +
+    "<p>We request contact and travel details to prepare your quotation and manage your trip. Avoid identity documents, banking and health information. Contact us for access, corrections or deletion. In test mode, requests go to a private test spreadsheet. Use fictional details only. Contact us directly to arrange travel.</p>" +
     help,
   terms:
     "<p>Requests are subject to a written quotation, availability and payment of the deposit. Sharing assumptions, inclusions, private rooms, payment dates and cancellation terms must be agreed before payment. Online submissions create no reservation or obligation.</p>" +

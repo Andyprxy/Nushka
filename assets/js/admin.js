@@ -1,3 +1,6 @@
+import { mode } from "./config.js";
+import { bootstrap, syncEntry } from "./store.js";
+import { testing, unlock } from "./api.js";
 import { dateSelect, upcoming, range } from "./schedule.js";
 import { sitePath } from "./site-path.js";
 import { requireStaff } from "./auth.js";
@@ -31,8 +34,17 @@ import { paid, due, paymentStatus } from "./pricing.js";
 import { booking } from "./booking.js";
 import { prepare, showDocument, openReceipt } from "./documents.js";
 import { summary, manifest, progress } from "./reports.js";
-if (requireStaff()) start();
+if (testing) {
+  const main = $("main");
+  main.innerHTML = `<form id="connect" class="card"><small>Afrika Dzonga · Test</small><h1>Travel desk</h1><label>Test access key<input type="password" autocomplete="off" required name="key"></label><button class="blue">Load bookings</button><p role="alert"></p></form>`;
+  bind($("#connect"), async (d) => {
+    unlock(d.key);
+    await bootstrap();
+    start();
+  });
+} else if (requireStaff()) start();
 function start() {
+  if (testing) document.body.classList.add("sheet-test");
   const pages = {
     "": ["Overview", "grid"],
     bookings: ["Bookings", "bag"],
@@ -41,8 +53,8 @@ function start() {
     invoices: ["Invoices & receipts", "document"],
   };
   const previous = sitePath.split("/")[2] || "";
-  const route = Object.hasOwn(pages, previous) ? previous : "";
-  const query = new URLSearchParams(location.search);
+  let route = Object.hasOwn(pages, previous) ? previous : "";
+  let query = new URLSearchParams(location.search);
   const statuses = ["Pending", "Confirmed"];
   const displayStatus = (b) => (active(b) ? "Confirmed" : "Pending");
   const main = $("main"),
@@ -64,13 +76,36 @@ function start() {
     .querySelector("nav .chosen")
     .scrollIntoView({ block: "nearest", inline: "nearest" });
   let db;
+  const seenKey = "adt:seen:" + mode;
+  const seen = JSON.parse(localStorage.getItem(seenKey) || "{}");
+  const version = (b) =>
+    [
+      b.created,
+      b.revision,
+      b.status,
+      b.transactions.length,
+      b.history.length,
+      b.transactions.at(-1)?.recorded,
+      b.history.at(-1)?.at,
+    ].join("|");
+  const unread = (b) => seen[b.ref] !== version(b);
+  const dot =
+    '<span role="img" aria-label="Unseen change" title="Unseen change" class="newdot"></span>';
+  function markRead(b) {
+    seen[b.ref] = version(b);
+    localStorage.setItem(seenKey, JSON.stringify(seen));
+    render();
+  }
   const table = (headers, rows) =>
     rows.length
       ? `<div class="overflow"><table><thead><tr>${headers.map((h) => "<th>" + h + "</th>").join("")}</tr></thead><tbody>${rows.map((row) => "<tr>" + row.map((v, j) => `<td data-label="${headers[j]}">${v}</td>`).join("") + "</tr>").join("")}</tbody></table></div>`
       : '<p class="empty">No matching records.</p>';
   const status = (s) => `<span class="badge ${s.split(" ")[0]}">${s}</span>`;
   const open = (b) =>
-    btn(esc(b.name) + "<sub>" + b.ref + "</sub>", "view:" + b.ref);
+    btn(
+      (unread(b) ? dot : "") + esc(b.name) + "<sub>" + b.ref + "</sub>",
+      "view:" + b.ref,
+    );
   const closed = (b) => ["Declined", "Cancelled"].includes(b.status);
   const group = (b) => b.p.id + "|" + b.date;
   const filtered = (key) =>
@@ -151,6 +186,10 @@ function start() {
     db = read();
     const all = db.bookings.filter((b) => !closed(b)),
       pending = all.filter((b) => !active(b));
+    const changes = all.filter(unread);
+    const nav = $('nav a[href="./admin/bookings/"]');
+    nav.querySelector(".newdot")?.remove();
+    if (changes.length) nav.insertAdjacentHTML("beforeend", dot);
     const controls = {
       "": btn(i("plus") + " New booking", "new", "blue"),
       bookings: btn(i("plus") + " New booking", "new", "blue"),
@@ -162,7 +201,7 @@ function start() {
         btn(i("plus") + " New invoice", "pick:Invoice", "blue"),
     };
     const modes = {
-      bookings: ["All bookings", ...statuses],
+      bookings: ["All bookings", ...statuses, "Unseen changes"],
       customers: [
         "All customers",
         "Special requests",
@@ -180,20 +219,36 @@ function start() {
       ],
       invoices: ["All documents", "Invoices", "Receipts", "Statements"],
     };
+    if (testing) {
+      controls[""] = btn("Refresh data", "reload", "secondary") + controls[""];
+      controls.bookings = controls[""];
+    }
     const oldSearch = $("#search")?.value ?? "",
-      oldMode = $("#mode")?.value || query.get("status");
+      oldMode =
+        $("#mode")?.value ||
+        query.get("status") ||
+        (route === "bookings" && !query.has("group") ? "Pending" : "");
     const search = `<div class="searchbox">${i("search")}<input type="search" id="search" aria-label="Search by name or reference" placeholder="Name or reference" value="${esc(oldSearch)}"></div>`;
     const tools = route
-      ? `<div class="tools">${search}<select id="mode" aria-label="Filter records">${modes[route].map((s) => `<option ${oldMode === s ? "selected" : ""}>${s}</option>`).join("")}</select><span id="matches"></span></div>`
+      ? `<div class="tools">${search}<select id="mode" aria-label="Filter records">${modes[route].map((s) => `<option ${oldMode === s ? "selected" : ""}>${s}</option>`).join("")}</select>${route === "bookings" && changes.length ? btn(dot + changes.length + " unseen", "unseen", "changes") : ""}<span id="matches"></span></div>`
       : "";
     main.innerHTML = `<div class="row heading"><div><small>Afrika Dzonga / Travel desk</small><h1>${route ? pages[route][0] : "Booking overview"}</h1></div><div class="actions">${controls[route]}</div></div>${!route ? summary(all) : ""}
-    <div class="card list">${tools || '<div class="tools"><h3>Recent bookings</h3><a href="./admin/bookings/">View all bookings →</a></div>'}<div id="rows"></div></div><div id="below"></div>
-    <p class="foot">Changes stay on this browser · ${btn("Reset records", "reset")}</p>`;
+    <div class="card list">${tools || '<div class="tools"><h3>Recent bookings</h3><a href="./admin/bookings/?status=All+bookings">View all bookings →</a></div>'}<div id="rows"></div></div><div id="below"></div>
+    <p class="foot">${testing ? "Test workspace · Documents last until reload · " + btn("Refresh data", "reload") + " · " + btn("Sign out", "logout") : "Changes stay on this browser · " + btn("Reset records", "reset")}</p>`;
     const renderRows = () => {
       const term = ($("#search")?.value || "").trim().toLowerCase(),
         mode = $("#mode")?.value;
       const matches = (b, ...extra) =>
-        [b.name, b.email, b.mobile, b.ref, b.p?.name, b.date, ...extra]
+        [
+          b.name,
+          b.email,
+          b.mobile,
+          b.ref,
+          b.customerId,
+          b.p?.name,
+          b.date,
+          ...extra,
+        ]
           .join(" ")
           .toLowerCase()
           .includes(term);
@@ -207,8 +262,11 @@ function start() {
         const list = rows.filter(
           (b) =>
             (!query.get("group") || group(b) === query.get("group")) &&
-            (mode === "All bookings" || displayStatus(b) === mode),
+            (mode === "All bookings" ||
+              displayStatus(b) === mode ||
+              (mode === "Unseen changes" && unread(b))),
         );
+        list.sort((a, b) => b.created.localeCompare(a.created));
         n = list.length;
         results =
           (query.get("group")
@@ -399,7 +457,10 @@ function start() {
       $("#choices").innerHTML =
         eligible
           .filter((b) =>
-            [b.name, b.ref, b.p.name].join(" ").toLowerCase().includes(q),
+            [b.name, b.customerId, b.ref, b.p.name]
+              .join(" ")
+              .toLowerCase()
+              .includes(q),
           )
           .map((b) =>
             btn(
@@ -435,6 +496,9 @@ function start() {
   function customerRecord(ref) {
     const b = read().bookings.find((x) => x.ref === ref && customer(x));
     if (!b) throw Error("This booking is no longer confirmed.");
+    const others = db.bookings.filter(
+      (x) => x.customerId === b.customerId && x.ref !== b.ref && customer(x),
+    );
     const item = (label, value) =>
       `<div><dt>${label}</dt><dd>${esc(String(value))}</dd></div>`;
     drawer(
@@ -445,8 +509,9 @@ function start() {
  <div class="journey">${pic(b.p.image)}<div><small>${esc(b.p.country)}</small><strong>${esc(b.p.name)}</strong><div>${range(b.date, b.p.nights)}</div></div></div>
  <dl>${item("Travellers", b.count)}${item("Nights", b.p.nights)}${item("Accommodation", b.stay || "Unspecified")}${item("Private rooms", b.rooms ?? 0)}</dl>
  <div class="requests"><strong>Special requests</strong><div class="multiline">${esc(b.notes?.trim() || "No special requests")}</div></div>
- <dl>${item("Booked on", shortDate(b.created.slice(0, 10)))}${item("Terms & privacy", b.consent ? "Acknowledged" : "Not recorded")}</dl>
+ <dl>${item("Customer ID", b.customerId)}${item("Booking reference", b.ref)}${item("Booked on", shortDate(b.created.slice(0, 10)))}${item("Terms & privacy", b.consent ? "Acknowledged" : "Not recorded")}</dl>
  <div class="balance">${progress(b)}</div>
+ ${others.length ? "<h3>Other confirmed trips</h3>" + others.map((x) => btn(esc(x.ref) + " · " + esc(x.p.name) + " · " + range(x.date, x.p.nights), "record:" + x.ref, "pickrow")).join("") : ""}
  </div>`,
     );
   }
@@ -457,6 +522,16 @@ function start() {
     const info = `<h3>${esc(b.name)}</h3>${contact(b)}<h3>${esc(b.p.name)}</h3><p>${esc(b.stay)} · ${esc(b.notes)}</p>${status(displayStatus(b))} ${paymentStatus(b)}
  <div class="balance">${progress(b)}<p>${paid(b) >= b.deposit ? "Deposit secured · " + money(b.deposit) : money(b.deposit - paid(b)) + " still needed for the deposit"}</p></div>
  <div class="actions">${btn("Record payment", "pay:" + ref, "blue")}${btn("Invoice", "Invoice:" + ref)}${paid(b) > 0 ? btn("Receipt", "Receipt:" + ref) : ""}</div><h3>Payment history</h3>${history || "No payments"}<h3>Reservation</h3>`;
+    let attachment = "";
+    if (/^https:\/\/drive\.google\.com\//.test(b.fileURL))
+      attachment = `<p><a href="${esc(b.fileURL)}" rel="noopener noreferrer" target="_blank">Open booking file ↗</a></p>`;
+    if (testing) {
+      drawer(
+        ref,
+        `<div class="scroll">${info}${range(b.date, b.p.nights)} · ${b.count} travellers · ${b.rooms} private rooms<p>Customer ID · ${esc(b.customerId)}</p>${attachment}</div>`,
+      );
+      return;
+    }
     const fields =
       dateSelect(
         { ...b.p, dates: db.packages.find((p) => p.id === b.p.id)?.dates },
@@ -488,13 +563,88 @@ function start() {
     dialog.dataset.ref = ref;
   }
   const packages = () => db.packages.map((p) => p.name);
-  document.onclick = (e) => {
+  if (testing) {
+    function navigate() {
+      const selected = [...document.querySelectorAll("nav a")].find(
+        (a) => new URL(a.href).pathname === location.pathname,
+      );
+      if (!selected) return;
+      route = new URL(selected.href).pathname
+        .split("/admin/")[1]
+        .replaceAll("/", "");
+      query = new URLSearchParams(location.search);
+      document
+        .querySelectorAll("nav a")
+        .forEach((a) => a.classList.toggle("chosen", a === selected));
+      dialog.close();
+      main.replaceChildren();
+      render();
+      scrollTo(0, 0);
+    }
+    document.addEventListener("click", (e) => {
+      const a = e.target.closest("a");
+      if (!a || a.target || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      const url = new URL(a.href);
+      if (
+        [...document.querySelectorAll("nav a")].some(
+          (n) =>
+            new URL(n.href).pathname === url.pathname &&
+            url.origin === location.origin,
+        )
+      ) {
+        e.preventDefault();
+        window.history.pushState(null, "", a.href);
+        navigate();
+      }
+    });
+    addEventListener("popstate", navigate);
+  }
+  document.onclick = async (e) => {
     const a = e.target.closest("[data-act]")?.dataset.act;
     if (!a) return;
     const [op, key, source] = a.split(":"),
       b = db.bookings.find((x) => x.ref === key);
     try {
-      if (op === "history") history(b);
+      if (op === "unseen") {
+        $("#search").value = "";
+        $("#mode").value = "Unseen changes";
+        $("#mode").onchange();
+        return;
+      }
+      if (["view", "record"].includes(op) && b) markRead(b);
+      if (testing && op === "logout") {
+        location.reload();
+        return;
+      }
+      if (testing && op === "reload") {
+        await bootstrap();
+        render();
+        return;
+      }
+      if (op === "history" || op === "Receipt") {
+        if (testing) {
+          await syncEntry(b);
+          render();
+        }
+        const fresh = db.bookings.find((x) => x.ref === key);
+        markRead(fresh);
+        history(fresh, op === "Receipt");
+        return;
+      }
+      if (testing && ["manage", "dep", "package", "reset"].includes(op)) return;
+      if (testing && op === "lead") {
+        const r = db.requests.find((x) => x.ref === key);
+        drawer(
+          key,
+          '<div class="scroll">' +
+            contact(r) +
+            Object.entries(r)
+              .map(([k, v]) => `<p>${esc(k)} · ${esc(String(v))}</p>`)
+              .join("") +
+            "</div>",
+        );
+        return;
+      }
       if (op === "view") view(key);
       if (
         op === "new" &&
@@ -519,7 +669,18 @@ function start() {
               db.packages.find((p) => p.name === d.trip),
               2,
               "",
-              render,
+              testing
+                ? async () => {
+                    try {
+                      await bootstrap();
+                      render();
+                    } catch {
+                      alert(
+                        "Booking saved. Start the sniffer test listener and select Refresh data.",
+                      );
+                    }
+                  }
+                : render,
             ),
           "Continue",
         );
@@ -547,7 +708,8 @@ function start() {
               .join("") +
             "</div>",
         );
-      if (op === "pay")
+      if (op === "pay") {
+        const id = crypto.randomUUID();
         edit(
           due(b) ? "Record payment" : "Record refund",
           f(
@@ -583,14 +745,16 @@ function start() {
                   : ["EFT", "Cash", "Card"],
             ) +
             f("notes", "Notes", "text", "", ""),
-          (d) => {
-            update((x) =>
-              transaction(
-                x,
-                x.bookings.find((y) => y.ref === key),
-                d,
-              ),
-            );
+          async (d) => {
+            if (testing) await syncEntry(b, d, id);
+            else
+              update((x) =>
+                transaction(
+                  x,
+                  x.bookings.find((y) => y.ref === key),
+                  d,
+                ),
+              );
             render();
             if (route === "bookings" || !route) view(key);
             else history(db.bookings.find((x) => x.ref === key));
@@ -598,7 +762,7 @@ function start() {
           due(b) ? "Record payment" : "Record refund",
           `<h3>${esc(b.name)}</h3><b>${b.ref}</b><p>${esc(b.p.name)} · ${range(b.date, b.p.nights)}</p>${progress(b)}<p>Required deposit · ${money(b.deposit)}<br>${paid(b) < b.deposit ? money(b.deposit - paid(b)) + " more confirms this booking." : "A refund below the deposit returns this booking to Pending."}</p>`,
         );
-      if (op === "Receipt") history(b, true);
+      }
       if (["slip", "mailSlip", "waSlip"].includes(op))
         openReceipt(key, decodeURIComponent(source), render, op);
       if (["Invoice", "Statement"].includes(op)) prepare(key, op, render);
@@ -610,6 +774,8 @@ function start() {
           "Delete all locally saved records and restore the starting list?",
         )
       ) {
+        localStorage.removeItem(seenKey);
+        for (const k of Object.keys(seen)) delete seen[k];
         reset();
         render();
       }
@@ -790,5 +956,13 @@ function start() {
       alert(ex.message);
     }
   };
+  addEventListener("storage", (e) => {
+    if (e.key === seenKey) {
+      for (const k of Object.keys(seen)) delete seen[k];
+      Object.assign(seen, JSON.parse(e.newValue || "{}"));
+      render();
+    }
+    if (e.key === "adt:desk:v1" && !testing) render();
+  });
   render();
 }

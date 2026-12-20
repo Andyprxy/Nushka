@@ -1,80 +1,59 @@
-import { paths, base, ready, mode } from "./config.js";
+export const testing = mode === "test";
+import { paths, base, mode } from "./config.js";
 export const demo = mode === "demo";
-export async function request(path, body) {
+import { packages } from "./config.js";
+let deskKey = "";
+export function unlock(key) {
+  deskKey = key;
+}
+export async function request(path, body, ref) {
+  const staff = ["sniffer", "payment", "history"].includes(path);
   if (
-    mode !== "live" ||
-    !ready ||
+    !testing ||
     !Object.hasOwn(paths, path) ||
-    !base.startsWith("https://") ||
-    path.startsWith("admin/")
+    !paths[path].startsWith("/webhook-test/") ||
+    (staff && !deskKey)
   )
-    throw Error("Service unavailable. Please contact the travel desk.");
+    throw Error("Test connection unavailable.");
+  const headers = {};
+  if (staff) headers["X-ADT-Test"] = deskKey;
+  if (body) headers["Content-Type"] = "application/json";
+  const url =
+    base + paths[path] + (ref ? "?bookingId=" + encodeURIComponent(ref) : "");
   try {
-    const res = await fetch(base + paths[path], {
+    const res = await fetch(url, {
       method: body ? "POST" : "GET",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: body && JSON.stringify(body),
-      signal: AbortSignal.timeout(15000),
+      cache: "no-store",
       redirect: "error",
+      signal: AbortSignal.timeout(25000),
     });
     if (!res.ok) throw Error();
-    const json = await res.json();
+    const data = await res.json();
+    if (data.error) throw Error();
     if (
-      path === "packages" &&
-      (!Array.isArray(json.packages) ||
-        !json.packages.every(
-          (p) =>
-            p.published === true &&
-            typeof p.id === "string" &&
-            typeof p.name === "string" &&
-            typeof p.image === "string" &&
-            [
-              p.price,
-              p.year,
-              p.nights,
-              p.threshold,
-              p.discount,
-              p.supplement,
-            ].every((n) => Number.isSafeInteger(n) && n >= 0) &&
-            (p.deposit === null || Number.isSafeInteger(p.deposit)),
-        ))
+      !staff &&
+      (!data.persisted ||
+        data.submission !== body.submission ||
+        !/^ADT-\d{4}-\d+$/.test(data.ref))
     )
       throw Error();
-    if (
-      body &&
-      (json.persisted !== true ||
-        json.submission !== body.submission ||
-        !/^ADT-\d{4}-\d+$/.test(json.ref) ||
-        json.status !== "Pending")
-    )
-      throw Error();
-    return json;
+    return data;
   } catch {
-    throw Error("Unable to verify your request. Please retry or contact us.");
+    throw Error(
+      body
+        ? "Save unconfirmed. Check Sheets before retrying with the same reference."
+        : "Check the test listener and travel desk key, then retry.",
+    );
   }
 }
 export async function catalogue() {
-  if (demo)
-    return (await import("./store.js"))
-      .read()
-      .packages.filter((p) => p.published);
-  const [products, calendar] = await Promise.all([
-    request("packages"),
-    request("departures"),
-  ]);
-  if (!Array.isArray(calendar.departures)) throw Error("Schedule unavailable");
-  return products.packages.map((p) => ({
-    ...p,
-    dates: calendar.departures
-      .filter(
-        (d) =>
-          d.packageId === p.id &&
-          d.available > 0 &&
-          /^\d{4}-\d{2}-\d{2}$/.test(d.date),
-      )
-      .map((d) => d.date)
-      .sort(),
-  }));
+  if (testing) return packages.filter((p) => p.published);
+  if (!demo) throw Error("Connection disabled");
+  return (await import("./store.js"))
+    .read()
+    .packages.filter((p) => p.published);
 }
 export async function send(data) {
   return demo

@@ -1300,3 +1300,85 @@ dialog:has(.studio) .bar h2 {
     justify-content: center;
   }
 }
+.metrics a {
+  padding: 13px 18px;
+  background: linear-gradient(138deg, #ffffffed, #f8fcffaf 67%, #e2edffaf);
+  backdrop-filter: blur(12px);
+  border: 1px solid #dce6f4;
+  box-shadow:
+    inset 0 2px 1px #ffffffd9,
+    0 5px 16px #17356808;
+}
+.metrics a:first-child {
+  background: linear-gradient(127deg, #256ac3ea, #06449eee 63%, #0e579feb);
+  border-color: #2367be;
+  box-shadow:
+    inset 0 1px 2px #ffffff6b,
+    0 5px 16px #184c961e;
+}
+.metrics strong {
+  margin: 4px 0 2px;
+  line-height: 1.17;
+}
+.metrics svg {
+  box-shadow: inset 0 1px 2px #ffffff75;
+}
+.trend circle {
+  transition: r 0.15s;
+}
+.trend circle:hover {
+  r: 6px;
+}
+.newdot {
+  display: inline-block;
+  vertical-align: middle;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  background: #13c775;
+  box-shadow: 0 0 0 3px #14c57720;
+  border-radius: 50%;
+  margin: 0 9px 2px 2px;
+}
+nav .newdot {
+  margin: 0 0 0 auto;
+  background: #44ed9e;
+}
+.changes {
+  font-size: 13px;
+  color: #096943;
+  background: #ecfaf4;
+  border-radius: 50px;
+  padding: 8px 12px;
+  white-space: nowrap;
+}
+@media (max-width: 740px) {
+  .metrics a {
+    padding: 11px 12px;
+  }
+  .metrics svg {
+    padding: 5px;
+  }
+  nav .newdot {
+    margin-left: 6px;
+  }
+}
+
+#connect {
+  max-width: 460px;
+  margin: 12vh auto;
+  display: grid;
+  gap: 18px;
+  padding: 32px;
+}
+body:not(:has(aside)) main:has(#connect) {
+  margin: auto;
+  width: 100%;
+}
+#connect [role="alert"] {
+  color: #a43b20;
+}
+.sheet-test [data-act="manage"],
+.sheet-test [data-act="dep"] {
+  display: none;
+}
