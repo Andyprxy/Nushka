@@ -1382,3 +1382,28 @@ body:not(:has(aside)) main:has(#connect) {
 .sheet-test [data-act="dep"] {
   display: none;
 }
+
+.deskNotice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  margin: 0 0 20px;
+  color: #174974;
+  background: #e4effe;
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.deskNotice[role="alert"] {
+  color: #794608;
+  background: #fff2dc;
+  border: 1px solid #efd6aa;
+}
+.sheet-test button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

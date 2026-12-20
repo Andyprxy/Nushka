@@ -121,6 +121,10 @@ function seed() {
   };
 }
 let cache;
+export function useExamples() {
+  cache = seed();
+  for (const b of cache.bookings) b.customerId = "CUS-" + b.ref.slice(4);
+}
 function valid(b) {
   if (
     !b ||

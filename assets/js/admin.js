@@ -1,5 +1,5 @@
 import { mode } from "./config.js";
-import { bootstrap, syncEntry } from "./store.js";
+import { bootstrap, syncEntry, useExamples } from "./store.js";
 import { testing } from "./api.js";
 import { dateSelect, upcoming, range } from "./schedule.js";
 import { sitePath } from "./site-path.js";
@@ -34,23 +34,7 @@ import { paid, due, paymentStatus } from "./pricing.js";
 import { booking } from "./booking.js";
 import { prepare, showDocument, openReceipt } from "./documents.js";
 import { summary, manifest, progress } from "./reports.js";
-if (testing) {
-  const main = $("main");
-  async function loadDesk() {
-    main.innerHTML =
-      '<div id="connect" class="card" role="status"><h1>Travel desk</h1><p>Loading bookings and payments…</p></div>';
-    try {
-      await bootstrap();
-    } catch {
-      main.innerHTML =
-        '<div id="connect" class="card"><h1>Travel desk</h1><p role="alert">Could not load bookings. Check the admin sniffer test listener and your network access.</p><button class="blue" id="retryDesk">Try again</button></div>';
-      $("#retryDesk").onclick = loadDesk;
-      return;
-    }
-    start();
-  }
-  loadDesk();
-} else if (requireStaff()) start();
+if (testing || requireStaff()) start();
 function start() {
   if (testing) document.body.classList.add("sheet-test");
   const pages = {
@@ -83,7 +67,41 @@ function start() {
   document
     .querySelector("nav .chosen")
     .scrollIntoView({ block: "nearest", inline: "nearest" });
-  let db;
+  let db,
+    loading = false,
+    connectionError = "",
+    loaded = !testing;
+  async function connect() {
+    if (loading) return;
+    loading = true;
+    render();
+    try {
+      await bootstrap();
+      loaded = true;
+      connectionError = "";
+    } catch (e) {
+      connectionError = e.message;
+      if (!loaded) useExamples();
+    } finally {
+      loading = false;
+      render();
+    }
+  }
+  function lockPreview() {
+    if (!testing || (!loading && !connectionError)) return;
+    document
+      .querySelectorAll("main [data-act],dialog [data-act]")
+      .forEach((el) => {
+        const op = el.dataset.act.split(":")[0];
+        if (op === "reload") el.disabled = loading;
+        else if (!["view", "record", "history", "unseen"].includes(op))
+          el.disabled = true;
+      });
+    if (!loaded)
+      document
+        .querySelectorAll("dialog a")
+        .forEach((a) => a.removeAttribute("href"));
+  }
   const seenKey = "adt:seen:" + mode;
   const seen = JSON.parse(localStorage.getItem(seenKey) || "{}");
   const version = (b) =>
@@ -96,10 +114,11 @@ function start() {
       b.transactions.at(-1)?.recorded,
       b.history.at(-1)?.at,
     ].join("|");
-  const unread = (b) => seen[b.ref] !== version(b);
+  const unread = (b) => loaded && seen[b.ref] !== version(b);
   const dot =
     '<span role="img" aria-label="Unseen change" title="Unseen change" class="newdot"></span>';
   function markRead(b) {
+    if (!loaded) return;
     seen[b.ref] = version(b);
     localStorage.setItem(seenKey, JSON.stringify(seen));
     render();
@@ -191,6 +210,11 @@ function start() {
     );
   }
   function render() {
+    if (loading && !loaded) {
+      db = { bookings: [] };
+      main.innerHTML = `<div class="heading"><h1>${route ? pages[route][0] : "Booking overview"}</h1></div><div role="status" class="deskNotice">Loading bookings and payments…</div>`;
+      return;
+    }
     db = read();
     const all = db.bookings.filter((b) => !closed(b)),
       pending = all.filter((b) => !active(b));
@@ -240,7 +264,12 @@ function start() {
     const tools = route
       ? `<div class="tools">${search}<select id="mode" aria-label="Filter records">${modes[route].map((s) => `<option ${oldMode === s ? "selected" : ""}>${s}</option>`).join("")}</select>${route === "bookings" && changes.length ? btn(dot + changes.length + " unseen", "unseen", "changes") : ""}<span id="matches"></span></div>`
       : "";
-    main.innerHTML = `<div class="row heading"><div><small>Afrika Dzonga / Travel desk</small><h1>${route ? pages[route][0] : "Booking overview"}</h1></div><div class="actions">${controls[route]}</div></div>${!route ? summary(all) : ""}
+    const notice = loading
+      ? '<div class="deskNotice" role="status">Refreshing bookings…</div>'
+      : connectionError
+        ? `<div class="deskNotice" role="alert"><div><strong>${loaded ? "Last loaded records" : "Sample records"} · Read only</strong><br>${esc(connectionError)}</div>${btn("Try again", "reload", "secondary")}</div>`
+        : "";
+    main.innerHTML = `${notice}<div class="row heading"><div><small>Afrika Dzonga / Travel desk</small><h1>${route ? pages[route][0] : "Booking overview"}</h1></div><div class="actions">${controls[route]}</div></div>${!route ? summary(all) : ""}
     <div class="card list">${tools || '<div class="tools"><h3>Recent bookings</h3><a href="./admin/bookings/?status=All+bookings">View all bookings →</a></div>'}<div id="rows"></div></div><div id="below"></div>
     <p class="foot">${testing ? "Test workspace · Documents last until reload · " + btn("Refresh data", "reload") : "Changes stay on this browser · " + btn("Reset records", "reset")}</p>`;
     const renderRows = () => {
@@ -391,6 +420,7 @@ function start() {
           : `<div class="empty"><h3>${term || db.documents.length ? "No matching documents" : "Prepare a document"}</h3><p>Choose a booking to fill in the customer, trip and payment details.</p>${btn("Prepare invoice", "pick:Invoice", "blue")}</div>`;
       }
       $("#rows").innerHTML = results;
+      lockPreview();
       if ($("#matches"))
         $("#matches").textContent = n + " record" + (n === 1 ? "" : "s");
     };
@@ -446,6 +476,7 @@ function start() {
           )}</div>`,
         );
     }
+    lockPreview();
   }
   function choose(op) {
     const eligible = db.bookings.filter(
@@ -612,6 +643,12 @@ function start() {
     if (!a) return;
     const [op, key, source] = a.split(":"),
       b = db.bookings.find((x) => x.ref === key);
+    if (
+      testing &&
+      (loading || connectionError) &&
+      !["reload", "view", "record", "history", "unseen"].includes(op)
+    )
+      return;
     try {
       if (op === "unseen") {
         $("#search").value = "";
@@ -621,12 +658,11 @@ function start() {
       }
       if (["view", "record"].includes(op) && b) markRead(b);
       if (testing && op === "reload") {
-        await bootstrap();
-        render();
+        await connect();
         return;
       }
       if (op === "history" || op === "Receipt") {
-        if (testing) {
+        if (testing && !connectionError && !loading) {
           await syncEntry(b);
           render();
         }
@@ -958,6 +994,8 @@ function start() {
       }
     } catch (ex) {
       alert(ex.message);
+    } finally {
+      lockPreview();
     }
   };
   addEventListener("storage", (e) => {
@@ -968,5 +1006,6 @@ function start() {
     }
     if (e.key === "adt:desk:v1" && !testing) render();
   });
-  render();
+  if (testing) connect();
+  else render();
 }

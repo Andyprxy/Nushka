@@ -14,11 +14,13 @@ export async function request(path, body, ref) {
   if (body) headers["Content-Type"] = "application/json";
   const url =
     base + paths[path] + (ref ? "?bookingId=" + encodeURIComponent(ref) : "");
+  let res;
   try {
-    const res = await fetch(url, {
+    res = await fetch(url, {
       method: body ? "POST" : "GET",
       headers,
-      credentials: staff ? "include" : "omit",
+      credentials:
+        staff && !location.hostname.endsWith(".github.io") ? "include" : "omit",
       body: body && JSON.stringify(body),
       cache: "no-store",
       redirect: "error",
@@ -36,6 +38,31 @@ export async function request(path, body, ref) {
       throw Error();
     return data;
   } catch {
+    if (path === "sniffer") {
+      if ([401, 403].includes(res?.status))
+        throw Error(
+          "Access denied. Check Cloudflare and set the n8n sniffer’s Authentication to None.",
+        );
+      if (res?.status === 404)
+        throw Error(
+          "Start Listen for test event on adt-sniffer in n8n, then retry.",
+        );
+      if (res?.status === 422)
+        throw Error(
+          "Check the Bookings and Finance rows in the n8n execution.",
+        );
+      if (res?.ok)
+        throw Error(
+          "The sniffer did not return a booking list. Check Respond to Webhook in n8n.",
+        );
+      if (res)
+        throw Error(
+          "Sniffer returned HTTP " + res.status + ". Check the n8n execution.",
+        );
+      throw Error(
+        "Cannot reach adt-sniffer. Check the listener, authentication and allowed origin.",
+      );
+    }
     throw Error(
       body
         ? "Save unconfirmed. Check Sheets before retrying with the same reference."
