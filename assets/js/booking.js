@@ -1,4 +1,4 @@
-import { dateSelect, upcoming } from "./schedule.js?v=prod27";
+import { dateSelect, upcoming } from "./schedule.js?v=release27";
 import {
   field as f,
   drawer,
@@ -12,10 +12,10 @@ import {
   money,
   esc,
   today,
-} from "./ui.js?v=prod27";
-import { price } from "./pricing.js?v=prod27";
-import { business } from "./config.js?v=prod27";
-import { send } from "./api.js?v=prod27";
+} from "./ui.js?v=release27";
+import { price } from "./pricing.js?v=release27";
+import { business } from "./config.js?v=release27";
+import { send } from "./api.js?v=release27";
 export function breakdown(p, count, rooms, q) {
   const line = (a, b) =>
     `<div class="row"><span>${a}</span><strong>${money(b)}</strong></div>`;

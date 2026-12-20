@@ -1,9 +1,11 @@
-import { range, upcoming, monthName } from "./schedule.js?v=prod27";
-import { sitePath } from "./site-path.js?v=prod27";
-import { catalogue } from "./api.js?v=prod27";
-import { i, esc, btn, logo, field as f, pic, $, money, photos } from "./ui.js?v=prod27";
-import { business as co } from "./config.js?v=prod27";
-import { booking } from "./booking.js?v=prod27";
+import { cookies, partySize } from "./privacy.js?v=release27";
+import { privacy, terms } from "./policies.js?v=release27";
+import { range, upcoming, monthName } from "./schedule.js?v=release27";
+import { sitePath } from "./site-path.js?v=release27";
+import { catalogue } from "./api.js?v=release27";
+import { i, esc, btn, logo, field as f, pic, $, money, photos } from "./ui.js?v=release27";
+import { business as co } from "./config.js?v=release27";
+import { booking } from "./booking.js?v=release27";
 const [, route, id] = sitePath.split("/"),
   q = new URLSearchParams(location.search);
 const nav = {
@@ -59,7 +61,7 @@ document.body.insertAdjacentHTML(
 );
 document.body.insertAdjacentHTML(
   "beforeend",
-  `<footer><div class="wrap grid"><div>${logo}<p>${co.name}</p>${'<a href="./admin/">Staff portal →</a>'}</div><div>${links(nav)}</div><div>${links({ experiences: "Experiences", gallery: "Gallery", faq: "FAQs", privacy: "Privacy", terms: "Terms" })}${contact}</div></div><div class="wrap">${socials}</div></footer>`,
+  `<footer><div class="wrap grid"><div>${logo}<p>${co.name}</p>${'<a href="./admin/">Staff portal →</a><button type="button" id="preferences">Cookie settings</button>'}</div><div>${links(nav)}</div><div>${links({ experiences: "Experiences", gallery: "Gallery", faq: "FAQs", privacy: "Privacy", terms: "Terms" })}${contact}</div></div><div class="wrap">${socials}</div></footer>`,
 );
 const menu = $("#menu");
 menu.onclick = () => {
@@ -83,7 +85,7 @@ try {
     "</section>";
   document.querySelector("main").setAttribute("role", "alert");
 }
-if (main.hasAttribute("data-snapshot")) main.replaceChildren();
+if (!main.hasAttribute("role") && main.hasAttribute("data-snapshot")) main.replaceChildren();
 const selected = list.find(
   (p) => p.id === id || (id === "details" && p.id === q.get("id")),
 );
@@ -105,7 +107,7 @@ const locations = [
 const dest = locations.includes(q.get("destination"))
   ? q.get("destination")
   : locations[0];
-const guests = Math.min(999, Math.max(1, parseInt(q.get("count")) || 2));
+const guests = Math.min(999, Math.max(1, parseInt(q.get("count") || partySize(),10) || 2));
 const months = [
   "Any month",
   ...new Set(
@@ -289,12 +291,8 @@ const pages = {
   contact: help + transport,
   faq,
   gallery: grid(Object.keys(photos).map((k) => pic(k))),
-  privacy:
-    "<p>We request contact and travel details to prepare your quotation and manage your trip. Avoid identity documents, banking and health information. Contact us for access, corrections or deletion. Requests are processed through our booking system using n8n and Google Sheets. We use your email address and phone number to follow up. WhatsApp links open a separate service. Please contact the travel desk with any privacy questions.</p>" +
-    help,
-  terms:
-    "<p>Requests are subject to a written quotation, availability and payment of the deposit. Sharing assumptions, inclusions, private rooms, payment dates and cancellation terms must be agreed before payment. Online submissions create no reservation or obligation.</p>" +
-    faq,
+  privacy,
+  terms,
 };
 if (!main.hasAttribute("role"))
   main.innerHTML = route
@@ -403,3 +401,6 @@ if (route === "custom-travel" && q.get("place") && !main.hasAttribute("role"))
 if(id && !selected) document.querySelector('meta[name="robots"]').content="noindex,follow";
 if (location.hash === "#dates")
   document.querySelector("#dates")?.scrollIntoView();
+
+cookies();
+if(location.hash==="#cookies")document.getElementById("cookies")?.scrollIntoView();

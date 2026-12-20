@@ -1,7 +1,7 @@
-import { $, esc, btn, logo, money } from "./ui.js?v=prod27";
-import { business as co } from "./config.js?v=prod27";
-import { range } from "./schedule.js?v=prod27";
-import { paid } from "./pricing.js?v=prod27";
+import { $, esc, btn, logo, money } from "./ui.js?v=release27";
+import { business as co } from "./config.js?v=release27";
+import { range } from "./schedule.js?v=release27";
+import { paid } from "./pricing.js?v=release27";
 
 export function receiptData(doc, date) {
   const { b, reference } = doc;
@@ -26,7 +26,7 @@ export function receiptData(doc, date) {
     amount: money(tx.amount),
     date: date(tx.date),
     service,
-    notes: doc.notes || "Thank you for travelling with Afrika Dzonga.",
+    notes: doc.notes || "Thank you for your payment. Please keep this receipt and quote your booking reference if you have a question.",
     details: [
       ["Service", service],
       [
@@ -43,8 +43,8 @@ export function receiptData(doc, date) {
     ],
     totals: [
       ["Booking total", money(total)],
-      ["Total paid to date", money(net)],
-      ["Outstanding balance", money(balance)],
+      ["Net paid after this entry", money(net)],
+      [balance === 0 ? "Paid in full" : "Balance after payment", money(balance)],
     ],
   };
 }
@@ -63,7 +63,7 @@ export function receiptPaper(r) {
  <div class="slipDetails">${rows(r.details)}</div>
  <div class="asof">Booking balance after this payment · ZAR</div>
  <div class="slipDetails totalslip">${rows(r.totals)}</div>
- <p>${esc(r.notes)}</p><div class="bottomline">Afrika Dzonga Travel & Tours · ${co.email}</div></section>`;
+ <p>${esc(r.notes)}</p><div class="bottomline">Afrika Dzonga Travel & Tours · ${esc(r.ref)} · ${esc(r.no)}</div></section>`;
 }
 function base64(bytes) {
   let raw = "";
@@ -79,7 +79,7 @@ async function pdfFile(r) {
     return new Uint8Array(await res.arrayBuffer());
   };
   resources ??= Promise.all([
-    import("./jspdf.js?v=prod27"),
+    import("./jspdf.js?v=release27"),
     load("fonts/DMSans_400Regular.ttf"),
     load("fonts/DMSans_700Bold.ttf"),
     load("images/logo.png"),
@@ -126,12 +126,14 @@ async function pdfFile(r) {
     return y + lines.length * size * 1.25;
   }
   pdf.setFillColor(blue).rect(0, 0, 596, 6, "F");
+  pdf.setFillColor("#ff961e").rect(452,0,144,6,"F");
+  pdf.setDrawColor("#cfdeef").line(42,114,553,114);
   pdf.addImage(brand, "PNG", 34, 30, 74, 74);
   text(co.name, 116, 54, 11, true);
   text(co.email, 116, 70, 10, false, grey);
   text(contacts, 116, 85, 10, false, grey);
   text("Receipt", 553, 64, 26, true, blue, true);
-  text(r.no, 553, 84, 11, false, grey, true);
+  text(r.no, 553, 84, 10, false, grey, true, 171);
   text("RECEIVED FROM", 42, 142, 10, true, blue);
   text("BOOKING REFERENCE", 352, 142, 10, true, blue);
   text(r.ref, 352, 163, 12, true);
@@ -140,6 +142,7 @@ async function pdfFile(r) {
   y = text(r.email, 42, y + 3, 10, false, grey, false, 285);
   y = text(r.mobile, 42, y + 3, 10, false, grey) + 18;
   pdf.setFillColor("#eaf3ff").roundedRect(42, y, 511, 54, 5, 5, "F");
+  pdf.setFillColor("#ff961e").rect(42, y+6, 3, 42, "F");
   text("Payment received", 55, y + 32, 13, true, blue);
   text(r.amount, 540, y + 34, 20, true, blue, true);
   y += 84;
@@ -150,7 +153,8 @@ async function pdfFile(r) {
       text(r.no, 42, y, 11, true);
       y += 34;
     }
-    text(label, 42, y, 11, last, last ? blue : grey);
+    if (last) pdf.setFillColor("#e7f6f2").roundedRect(36,y-15,523,25,3,3,"F");
+    text(label, 42, y, 11, last, last ? "#04614e" : grey);
     y = text(value, 553, y, 11, true, last ? blue : navy, true, 325) + 16;
   }
   r.details.forEach((item) => row(item));
@@ -164,7 +168,7 @@ async function pdfFile(r) {
   }
   text(r.notes, 42, y + 20, 11, false, grey, false, 503);
   pdf.setDrawColor("#cfdeef").line(42, 780, 553, 780);
-  text("Afrika Dzonga Travel & Tours · " + co.email, 42, 802, 10, false, grey);
+  text("Afrika Dzonga Travel & Tours · " + r.ref + " · " + r.no, 42, 802, 10, false, grey);
   return new File([pdf.output("arraybuffer")], r.no + ".pdf", {
     type: "application/pdf",
   });

@@ -1,7 +1,7 @@
-import { mode } from "./config.js?v=prod27";
-import { bootstrap, syncEntry, read, active, customer } from "./store.js?v=prod27";
-import { upcoming, range } from "./schedule.js?v=prod27";
-import { sitePath } from "./site-path.js?v=prod27";
+import { mode } from "./config.js?v=release27";
+import { bootstrap, syncEntry, read, active, customer } from "./store.js?v=release27";
+import { upcoming, range } from "./schedule.js?v=release27";
+import { sitePath } from "./site-path.js?v=release27";
 import {
   $,
   esc,
@@ -17,11 +17,11 @@ import {
   today,
   logo,
 
-} from "./ui.js?v=prod27";
-import { paid, due, paymentStatus } from "./pricing.js?v=prod27";
-import { booking } from "./booking.js?v=prod27";
-import { prepare, showDocument, openReceipt } from "./documents.js?v=prod27";
-import { summary, manifest, progress } from "./reports.js?v=prod27";
+} from "./ui.js?v=release27";
+import { paid, due, paymentStatus } from "./pricing.js?v=release27";
+import { booking } from "./booking.js?v=release27";
+import { prepare, showDocument, openReceipt } from "./documents.js?v=release27";
+import { summary, manifest, progress } from "./reports.js?v=release27";
 start();
 function start() {
   const pages = {
@@ -196,6 +196,11 @@ function start() {
     <h3>Latest first</h3>${ledger(b, selecting)}</div>`,
     );
   }
+  // Keep the trip selection when moving between the guest list and the ledger.
+  let packageId = "", departure = "";
+  function inTrip(b) {
+    return (!packageId || packageId === b.p.id) && (!departure || departure === b.date);
+  }
   function render() {
     if (loading && !loaded) {
       db = { bookings: [] };
@@ -217,7 +222,7 @@ function start() {
     const controls = {
       "": btn(i("plus") + " New booking", "new", "blue"),
       bookings: btn(i("plus") + " New booking", "new", "blue"),
-      customers: `<span class="guestcount">${all.filter(customer).length} confirmed bookings · ${count(all.filter(customer))} travellers</span>`,
+      customers: btn("Refresh data","reload","secondary"),
       payments: btn(i("plus") + " Record payment", "pick:pay", "blue"),
       invoices:
         btn("Statement", "pick:Statement", "secondary") +
@@ -236,6 +241,8 @@ function start() {
       ],
       payments: [
         "All payments",
+        "Confirmed",
+        "Pending",
         "Outstanding",
         "Fully paid",
         "Partial deposits",
@@ -253,9 +260,20 @@ function start() {
         query.get("status") ||
         (route === "bookings" && !query.has("group") ? "Pending" : "");
     const search = `<div class="searchbox">${i("search")}<input type="search" id="search" aria-label="Search by name or reference" placeholder="Name or reference" value="${esc(oldSearch)}"></div>`;
-    const tools = route
+    const byTrip = route === "customers" || route === "payments";
+    const packages = [...new Map(all.map(b=>[b.p.id,b.p])).values()]
+      .sort((a,b)=>a.name.localeCompare(b.name));
+    if (byTrip && !packages.some(p=>p.id===packageId)) packageId="";
+    const filters = byTrip ? `<div class="tripFilters">
+      <label>Package<select id="tripPackage"><option value="">All packages</option>${packages.map(p=>`<option value="${esc(p.id)}" ${p.id===packageId?"selected":""}>${esc(p.name)}</option>`).join("")}</select></label>
+      <label>Departure<select id="tripDate"></select></label>
+      <label>${route==="customers"?"Customer filter":"Payment filter"}<select id="mode">${modes[route].map(v=>`<option ${v===oldMode?"selected":""}>${v}</option>`).join("")}</select></label>
+      <label>Search${search}</label>
+      <button type="button" id="clearTrip">Clear filters</button>
+    </div><div class="tripStats" id="tripSummary" role="status"></div>` : "";
+    const tools = filters || (route
       ? `<div class="tools">${search}<select id="mode" aria-label="Filter records">${modes[route].map((s) => `<option ${oldMode === s ? "selected" : ""}>${s}</option>`).join("")}</select>${route === "bookings" && changes.length ? btn(dot + changes.length + " unseen", "unseen", "changes") : ""}<span id="matches"></span></div>`
-      : "";
+      : "");
     const notice = loading
       ? '<div class="deskNotice" role="status">Refreshing bookings…</div>'
       : connectionError
@@ -264,6 +282,23 @@ function start() {
     main.innerHTML = `${notice}<div class="row heading"><div><small>Afrika Dzonga / Travel desk</small><h1>${route ? pages[route][0] : "Booking overview"}</h1></div><div class="actions">${controls[route]}</div></div>${!route ? summary(all) : ""}
     <div class="card list">${tools || '<div class="tools"><h3>Recent bookings</h3><a href="./admin/bookings/?status=All+bookings">View all bookings →</a></div>'}<div id="rows"></div></div><div id="below"></div>
     <p class="foot">Documents stay open until reload. Save a PDF for your records. · ${btn("Refresh data","reload")}</p>`;
+    function populateDates() {
+      const dates=[...new Set(all.filter(b=> !packageId || packageId===b.p.id).map(b=>b.date))].sort();
+      if(!dates.includes(departure)) departure="";
+      $("#tripDate").innerHTML='<option value="">All departures</option>'+dates.map(d=>
+        `<option value="${d}" ${d===departure?"selected":""}>${shortDate(d)}</option>`).join("");
+    }
+    function totals(list) {
+      const confirmed = list.filter(customer);
+      const others = list.filter(b=>!customer(b));
+      const stat=(label,value)=>`<div><span>${label}</span><strong>${value}</strong></div>`;
+      $("#tripSummary").innerHTML = stat("Confirmed travellers",count(confirmed)) +
+        stat("Confirmed bookings",confirmed.length) +
+        (route==="customers" ? stat("Private rooms",list.reduce((n,b)=>n+b.rooms,0)) +
+          stat("Special requests",list.filter(b=>b.notes?.trim()).length) :
+          stat("Pending travellers",count(others)) + stat("Net paid",sum(list,paid)) + stat("Due on confirmed trips",sum(confirmed,due)));
+      $("#clearTrip").disabled=!(packageId || departure || $("#search").value || $("#mode").selectedIndex);
+    }
     const renderRows = () => {
       const term = ($("#search")?.value || "").trim().toLowerCase(),
         mode = $("#mode")?.value;
@@ -306,7 +341,7 @@ function start() {
         const list = rows
           .filter(
             (b) =>
-              customer(b) &&
+              customer(b) && inTrip(b) &&
               ({
                 "Special requests": !!b.notes?.trim(),
                 "Private rooms": b.rooms > 0,
@@ -318,6 +353,7 @@ function start() {
           )
           .sort((a, b) => a.date.localeCompare(b.date));
         n = list.length;
+        totals(list);
         results = table(
           [
             "Customer / Ref",
@@ -341,8 +377,7 @@ function start() {
       }
       if (route === "payments") {
         const list = all.filter((b) => {
-          if (!term && !b.transactions.length && mode !== "Outstanding")
-            return false;
+          if (!inTrip(b)) return false;
           if (
             !matches(
               b,
@@ -351,6 +386,8 @@ function start() {
           )
             return false;
           if (mode === "Outstanding") return due(b) > 0;
+          if (mode === "Confirmed") return customer(b);
+          if (mode === "Pending") return !customer(b);
           if (mode === "Fully paid") return due(b) === 0;
           if (mode === "Partial deposits") return !active(b) && paid(b) > 0;
           if (mode === "Refunds")
@@ -360,6 +397,7 @@ function start() {
 
         list.sort((a, b) => lastTime(b).localeCompare(lastTime(a)));
         n = list.length;
+        totals(list);
         const legend = `<div class="paylegend"><span class="early">Under 30%</span><span class="middle">30–69%</span><span class="high">70–99%</span><span class="settled">Fully paid</span></div>`;
         results =
           legend +
@@ -419,6 +457,23 @@ function start() {
     if (route) {
       $("#search").oninput = renderRows;
       $("#mode").onchange = renderRows;
+      if (byTrip) {
+        populateDates();
+        $("#tripPackage").onchange = e=>{
+          packageId=e.target.value;
+          departure="";
+          populateDates();
+          renderRows();
+        };
+        $("#tripDate").onchange = e=>{departure=e.target.value;renderRows()};
+        $("#clearTrip").onclick = ()=>{
+          $("#tripPackage").value=packageId=departure=$("#search").value="";
+          $("#mode").selectedIndex=0;
+          populateDates();
+          renderRows();
+          $("#tripPackage").focus();
+        };
+      }
     }
     renderRows();
     if (!route) {
@@ -473,7 +528,7 @@ function start() {
   function choose(op) {
     const eligible = db.bookings.filter(
       (b) =>
-        !closed(b) &&
+        !closed(b) && (op !== "pay" || inTrip(b)) &&
         (op !== "Statement" ||
           customer(b) ||
           b.transactions.some((t) => t.by)) &&
@@ -565,6 +620,7 @@ function start() {
         (a) => new URL(a.href).pathname === location.pathname,
       );
       if (!selected) return;
+      if (!["customers","payments"].includes(route)) packageId=departure="";
       route = new URL(selected.href).pathname
         .split("/admin/")[1]
         .replaceAll("/", "");

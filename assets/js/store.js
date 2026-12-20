@@ -1,6 +1,6 @@
-import { packages } from "./config.js?v=prod27";
-import { paid } from "./pricing.js?v=prod27";
-import { request } from "./api.js?v=prod27";
+import { packages } from "./config.js?v=release27";
+import { paid } from "./pricing.js?v=release27";
+import { request } from "./api.js?v=release27";
 export const active = b => b.status === "Confirmed";
 let cache;
 function valid(b) {

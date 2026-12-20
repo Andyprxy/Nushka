@@ -1,4 +1,4 @@
-import { paths, base, packages } from "./config.js?v=prod27";
+import { paths, base, packages } from "./config.js?v=release27";
 
 export async function request(path, body, ref) {
   if (!Object.hasOwn(paths,path)) throw Error("Unknown service.");

@@ -1,4 +1,4 @@
-import { delivery, receiptData, receiptPaper } from "./receipt.js?v=prod27";
+import { delivery, receiptData, receiptPaper } from "./receipt.js?v=release27";
 import {
   $,
   esc,
@@ -10,11 +10,11 @@ import {
   field as f,
   today,
   i,
-} from "./ui.js?v=prod27";
-import { business as co } from "./config.js?v=prod27";
-import { paid, due } from "./pricing.js?v=prod27";
-import { read, update } from "./store.js?v=prod27";
-import { range } from "./schedule.js?v=prod27";
+} from "./ui.js?v=release27";
+import { business as co } from "./config.js?v=release27";
+import { paid, due } from "./pricing.js?v=release27";
+import { read, update } from "./store.js?v=release27";
+import { range } from "./schedule.js?v=release27";
 
 const number = (db, type) =>
   (type === "Invoice" ? "INV" : type === "Statement" ? "STM" : "REC") +
@@ -77,35 +77,36 @@ function paper(doc) {
       .join("");
     return `<section class="sheet statement">
  <div class="paperhead row"><div class="row">${logo}<div><strong>${co.name}</strong><br>${co.email}<br>011 528 8073 · WhatsApp 079 913 8831</div></div><div class="doctype">Statement<sub>${esc(no)}</sub></div></div>
- <div class="billinfo"><div><small>Customer</small><strong>${esc(b.name)}</strong><br>${esc(b.email)}<br>${esc(b.mobile)}</div><div><small>Payment statement</small>Booking reference <b>${esc(b.ref)}</b><br>As of ${date(at)}<br>All amounts in ZAR</div></div>
+ <div class="billinfo"><div><small>Customer</small><strong>${esc(b.name)}</strong><br>${esc(b.email)}<br>${esc(b.mobile)}</div><div><small>Payment statement</small>Booking reference <b>${esc(b.ref)}</b><br>As of ${date(at)}<br>South African rand (ZAR)</div></div>
  <div class="bookline"><strong>${esc(b.p.name)}</strong><br>${range(b.date, b.p.nights)} · ${b.count} traveller${b.count === 1 ? "" : "s"} · ${b.p.nights} nights</div>
- ${line("Current booking total", b.total, "boldline")}
+ ${line("Opening booking total", b.total, "boldline")}
  <div class="entry head"><span>Date</span><span>Reference / method</span><span>Payment</span><span>Refund</span><span>Balance</span></div>
  ${entries || "No payments recorded."}
  <div class="summarybox"><div class="totals">
  ${line("Payments received", received)}${line("Refunds", refunds)}${line("Net paid", received - refunds, "boldline")}${line(balance ? "Balance due" : "Paid in full", balance, "amount")}</div>
- <p>Balances use the current booking total, including any discounts and private room charges. The required deposit of ${money(b.deposit)} is part of this total.</p>
+ <p>Balances use the current booking total, including any discounts and private room charges. Quote ${esc(b.ref)} when querying a payment.</p>
  <div class="multiline">${esc(notes)}</div></div>
- <div class="bottomline">Afrika Dzonga Travel & Tours · info@afrikadzongatravel.co.za</div></section>`;
+ <div class="bottomline">Afrika Dzonga Travel & Tours · ${esc(b.ref)} · ${esc(no)}</div></section>`;
   }
   const heading = invoice ? "Billed to" : "Received from";
   return `<section class="sheet">
  <div class="paperhead row"><div class="row">${logo}<div><strong>${co.name}</strong><br>${co.email}<br>011 528 8073 · WhatsApp 079 913 8831</div></div><div class="doctype">${type}<sub>${esc(no)}</sub></div></div>
- <div class="billinfo"><div><small>${heading}</small><strong>${esc(recipient)}</strong><br>${esc(email)}<br>${esc(mobile)}</div><div><small>${type} details</small>Booking reference <b>${esc(b.ref)}</b><br>Issued ${date(at)}<br>${invoice ? "Payment due " + date(deadline) : "Payment reference " + esc(reference || "All recorded payments")}</div></div>
+ <div class="billinfo"><div><small>${heading}</small><strong>${esc(recipient)}</strong><br>${esc(email)}<br>${esc(mobile)}</div><div><small>${type} details</small>Booking reference <b>${esc(b.ref)}</b><br>Issued ${date(at)}<br>${invoice ? "Payment due " + (deadline?date(deadline):"as agreed") : "Payment reference " + esc(reference || "All recorded payments")}</div></div>
  <div class="row linehead"><span>Travel services</span> Amount (ZAR)</div>
  <div class="row service"><div><strong>${esc(description)}</strong><br>${range(b.date, b.p.nights)} · ${b.count} traveller${b.count === 1 ? "" : "s"} · ${b.p.nights} nights<br>${money(b.p.price)} × ${b.count}</div><b>${money(b.base)}</b></div>
  ${b.discount ? line("Group discount (" + b.p.discount + "%)", -b.discount) : ""}
  ${b.extra ? line("Private rooms · " + b.rooms + " × " + b.p.nights + " nights", b.extra) : ""}
  <div class="totals">
  ${line("Booking total", b.total, "boldline")}
- ${invoice ? line("Required deposit", b.deposit) : ""}
- ${line("Payments less refunds", paid(b))}
- ${line("Outstanding balance", due(b))}
+ ${invoice ? line("Deposit included in total", b.deposit) : ""}
+ ${line("Net payments received", paid(b))}
+ ${line("Current balance", due(b))}
  ${line(invoice ? "Amount due now" : "Payment received", amount ?? (invoice ? due(b) : paid(b)), "amount")}
  </div>
  ${tx ? `<div class="receiptline">${date(tx.date)} · ${esc(tx.method)} · ${esc(tx.reference)} · ${money(tx.amount)} recorded</div>` : ""}
- <div class="billinfo paperfoot"><div><small>${type} notes</small><div class="multiline">${esc(notes || (invoice ? "Please use the booking reference for all payments." : "Thank you for your payment."))}</div></div><div><small>Payment information</small>Confirm banking details with the travel desk. Send proof via WhatsApp to 079 913 8831 with your booking reference.</div></div>
- <div class="bottomline">Afrika Dzonga Travel & Tours · info@afrikadzongatravel.co.za</div>
+ ${invoice && Number.isInteger(amount) && amount>0 && amount<due(b) ? line("Balance after this payment", due(b)-amount,"afterPayment") : ""}
+ <div class="billinfo paperfoot"><div><small>${type} notes</small><div class="multiline">${esc(notes || (invoice ? "This invoice is a request for payment. Please keep your receipt once the payment is recorded." : "Thank you for your payment."))}</div></div><div><small>Payment information</small>Use <b>${esc(b.ref)}</b> as your reference. Verify bank details on 011 528 8073 before paying. WhatsApp proof to 079 913 8831.</div></div>
+ <div class="bottomline">Afrika Dzonga Travel & Tours · ${esc(b.ref)} · ${esc(no)}</div>
  </section>`;
 }
 let observer;
@@ -231,6 +232,7 @@ export function prepare(ref, type, render) {
       btn("Issue " + type.toLowerCase(), "saveDraft", "blue"),
   );
   const form = $("#editor");
+  form.onsubmit = e => { e.preventDefault(); save(false); };
   const draft = () => {
     const data = Object.fromEntries(new FormData(form));
     return {
