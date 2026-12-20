@@ -1,5 +1,5 @@
 const paths = {
-  document:"M5 3h10l4 4v14H5zM14 3v5h5M9 12h6M9 16h6",
+  document: "M5 3h10l4 4v14H5zM14 3v5h5M9 12h6M9 16h6",
   arrow: "M4 12h16m-7-7 7 7-7 7",
   next: "M9 6l6 6-6 6",
   back: "M15 6l-6 6 6 6",
@@ -53,12 +53,14 @@ export const photos = {
   falls: "Victoria Falls at sunset",
   beach: "Palms above a sandy beach",
 };
-export const pic = (k, fast = false) =>
+export const pic = (k, fast = false, mini = false) =>
   Object.hasOwn(photos, k)
-    ? `<img src="./assets/images/${k}.webp" srcset="./assets/images/${k}-sm.webp 620w, ./assets/images/${k}.webp 1000w" sizes="${fast ? "100vw" : "(max-width:760px) 100vw,40vw"}" alt="${photos[k]}" ${fast ? 'fetchpriority="high"' : 'loading="lazy"'}>`
+    ? mini
+      ? `<img src="./assets/images/${k}-mini.webp" alt="" loading="lazy">`
+      : `<img src="./assets/images/${k}.webp" srcset="./assets/images/${k}-sm.webp ${k === "van" ? 600 : 620}w, ./assets/images/${k}.webp ${k === "van" ? 780 : ["road", "safari"].includes(k) ? 1500 : 1000}w" sizes="${fast ? "100vw" : "(max-width:760px) 100vw,40vw"}" alt="${photos[k]}" ${fast ? 'fetchpriority="high"' : 'loading="lazy"'}>`
     : "";
 export const logo =
-  '<img class="logo" src="./assets/images/logo.png" alt="Afrika Dzonga Travel & Tours">';
+  '<img class="logo" src="./assets/images/logo.webp" alt="Afrika Dzonga Travel & Tours">';
 export const btn = (label, action, cls = "") =>
   `<button type="button" class="${cls}" data-act="${esc(action)}">${label}</button>`;
 export const field = (

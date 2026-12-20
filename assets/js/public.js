@@ -113,7 +113,8 @@ const months = [
 ];
 const month = months.includes(q.get("month")) ? q.get("month") : months[0];
 const discover = `<form class="discover wrap" action="./packages/">${i("pin")}${f("destination", "Destination", locations, dest)}${i("date")}${f("month", "Departure month", months, month)}${i("users")}${f("count", "Travellers", "number", guests, "min=1 max=999 required")}<button class="blue">${i("search")} Search trips</button></form>`;
-const hero = `<div class="hero"><div id="scenery">${pic("ponta", true)}</div><div class="wrap intro"><small>Mozambique · 2027 departures</small><h1>Escape to<br><em>Mozambique.</em></h1><p>From Maputo’s markets to the shores of Ponta D’Ouro. Choose a two or three-night getaway with return road transport and breakfast.</p><div class="actions"><a class="primary" href="./packages/">Explore packages ${i("arrow")}</a><a class="glass" href="./custom-travel/">Plan a Custom Trip</a></div></div><div class="slider wrap"><span id="caption">${i("pin")} Ponta D’Ouro, Mozambique</span><button aria-label="Previous destination" class="circle" data-act="prev">${i("back")}</button><button aria-label="Next destination" class="circle" data-act="next">${i("next")}</button></div></div>${discover}`;
+const ocean = `<picture><source media="(max-width:650px)" srcset="./assets/images/ocean-mobile.webp"><img src="./assets/images/ocean.webp" srcset="./assets/images/ocean-md.webp 1200w, ./assets/images/ocean.webp 1942w" sizes="100vw" fetchpriority="high" alt="Illustration of a dhow sailing along the Mozambique coast"></picture>`;
+const hero = `<div class="hero"><div id="scenery">${ocean}</div><div class="wrap intro"><small>Mozambique · 2027 departures</small><h1>Escape to<br><em>Mozambique.</em></h1><p>From Maputo’s markets to the shores of Ponta D’Ouro. Choose a two or three-night getaway with return road transport and breakfast.</p><div class="actions"><a class="primary" href="./packages/">Explore packages ${i("arrow")}</a><a class="glass" href="./custom-travel/">Plan a Custom Trip</a></div></div><div class="slider wrap"><span id="caption">${i("pin")} Mozambique · Coastal illustration</span><button aria-label="Previous destination" class="circle" data-act="prev">${i("back")}</button><button aria-label="Next destination" class="circle" data-act="next">${i("next")}</button></div></div>${discover}`;
 const routeFor = (p) =>
   [
     "maputo-ponta",
@@ -351,11 +352,11 @@ main.onclick = (e) => {
   if (["prev", "next"].includes(action)) {
     slide = (slide + (action === "next" ? 1 : 2)) % 3;
     const [img, label] = [
-      ["ponta", "Ponta D’Ouro, Mozambique"],
+      ["ocean", "Mozambique · Coastal illustration"],
       ["bilene", "Bilene, Mozambique"],
       ["coast", "Inhaca, Mozambique"],
     ][slide];
-    $("#scenery").innerHTML = pic(img, true);
+    $("#scenery").innerHTML = slide ? pic(img, true) : ocean;
     $("#caption").innerHTML = i("pin") + " " + label;
   } else if (action.startsWith("book:")) {
     const p = list.find((p) => p.id === action.slice(5));

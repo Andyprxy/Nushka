@@ -49,8 +49,13 @@ function seed() {
       count,
       rooms: count % 2,
       date,
-      stay: "Twin sharing",
-      notes: "",
+      stay: j === 5 ? "Double sharing" : "Twin sharing",
+      notes:
+        j === 1
+          ? "Please arrange two rooms close together."
+          : j === 7
+            ? "One vegetarian breakfast, please."
+            : "",
     });
     b.status = [
       "Pending",

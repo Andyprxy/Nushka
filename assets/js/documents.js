@@ -16,7 +16,7 @@ import { read, update } from "./store.js";
 import { range } from "./schedule.js";
 
 const number = (db, type) =>
-  (type === "Invoice" ? "INV" : "REC") +
+  (type === "Invoice" ? "INV" : type === "Statement" ? "STM" : "REC") +
   "-" +
   today().slice(0, 4) +
   "-" +
@@ -50,6 +50,32 @@ function paper(doc) {
   const tx = payments.find((t) => t.reference === reference);
   const line = (name, n, cls = "") =>
     `<div class="row ${cls}"><span>${name}</span><strong>${n < 0 ? "−" : ""}${money(Math.abs(n))}</strong></div>`;
+  if (type === "Statement") {
+    let balance = b.total,
+      received = 0,
+      refunds = 0;
+    const entries = payments
+      .sort((x, y) => x.date.localeCompare(y.date))
+      .map((t) => {
+        balance -= t.amount;
+        if (t.amount > 0) received += t.amount;
+        else refunds -= t.amount;
+        return `<div class="entry"><span>${date(t.date)}</span><span>${esc(t.reference)}<small>${esc(t.method)}</small></span><span>${t.amount > 0 ? money(t.amount) : "—"}</span><span>${t.amount < 0 ? money(-t.amount) : "—"}</span><span>${money(balance)}</span></div>`;
+      })
+      .join("");
+    return `<section class="sheet statement">
+ <div class="paperhead row"><div class="row">${logo}<div><strong>${co.name}</strong><br>${co.email}<br>011 528 8073 · WhatsApp 079 913 8831</div></div><div class="doctype">Statement<sub>${esc(no)}</sub></div></div>
+ <div class="billinfo"><div><small>Customer</small><strong>${esc(b.name)}</strong><br>${esc(b.email)}<br>${esc(b.mobile)}</div><div><small>Payment statement</small>Booking reference <b>${esc(b.ref)}</b><br>As of ${date(at)}<br>All amounts in ZAR</div></div>
+ <div class="bookline"><strong>${esc(b.p.name)}</strong><br>${range(b.date, b.p.nights)} · ${b.count} traveller${b.count === 1 ? "" : "s"} · ${b.p.nights} nights</div>
+ ${line("Current booking total", b.total, "boldline")}
+ <div class="entry head"><span>Date</span><span>Reference / method</span><span>Payment</span><span>Refund</span><span>Balance</span></div>
+ ${entries || "No payments recorded."}
+ <div class="summarybox"><div class="totals">
+ ${line("Payments received", received)}${line("Refunds", refunds)}${line("Net paid", received - refunds, "boldline")}${line(balance ? "Balance due" : "Paid in full", balance, "amount")}</div>
+ <p>Balances use the current booking total, including any discounts and private room charges. The required deposit of ${money(b.deposit)} is part of this total.</p>
+ <div class="multiline">${esc(notes)}</div></div>
+ <div class="bottomline">Afrika Dzonga Travel & Tours · Demonstration only · Do not pay</div></section>`;
+  }
   const heading = invoice ? "Billed to" : "Received from";
   return `<section class="sheet">
  <div class="paperhead row"><div class="row">${logo}<div><strong>${co.name}</strong><br>${co.email}<br>011 528 8073 · WhatsApp 079 913 8831</div></div><div class="doctype">${type}<sub>${esc(no)}</sub></div></div>
@@ -104,11 +130,16 @@ export function prepare(ref, type, render) {
     b = db.bookings.find((x) => x.ref === ref);
   const invoice = type === "Invoice",
     recorded = b.transactions.filter((t) => t.by && t.amount > 0).reverse();
-  if (!invoice && (!paid(b) || !recorded.length))
+  if (type === "Receipt" && (!paid(b) || !recorded.length))
     throw Error("Record a payment before issuing a receipt.");
   const no = number(db, type),
     at = today();
-  const editor = `<form id="editor">
+  const statement = type === "Statement";
+  const editor = statement
+    ? `<form id="editor"><small>Payment statement</small><div class="autofill"><strong>${esc(b.name)}</strong><sub>${esc(b.ref)} · ${esc(b.p.name)}</sub></div>
+ <p>Full payment history through ${date(at)}. Saving keeps a copy with these balances even if more payments are recorded.</p>
+ <label>Statement note<textarea name="notes" maxlength="320" rows="4" placeholder="Optional message for the customer"></textarea></label><div role="alert"></div></form>`
+    : `<form id="editor">
  <div class="autofill"><strong>${esc(b.name)}</strong><sub>${esc(b.ref)} · ${range(b.date, b.p.nights)}</sub></div>
  ${f("recipient", "Recipient name", "text", b.name, "required maxlength=100")}
  ${f("email", "Recipient email", "email", b.email, "required maxlength=160")}
@@ -140,9 +171,11 @@ export function prepare(ref, type, render) {
       no,
       at,
       b,
-      amount: invoice
-        ? Math.round(Number(data.amount) * 100)
-        : recorded.find((t) => t.reference === data.reference).amount,
+      amount: statement
+        ? due(b)
+        : invoice
+          ? Math.round(Number(data.amount) * 100)
+          : recorded.find((t) => t.reference === data.reference).amount,
     };
   };
   const preview = () => {
@@ -169,7 +202,7 @@ export function prepare(ref, type, render) {
     if (!form.reportValidity()) return;
     try {
       const doc = draft();
-      if (!doc.recipient.trim() || !doc.description.trim())
+      if (!statement && (!doc.recipient.trim() || !doc.description.trim()))
         throw Error("Complete the recipient and service details.");
       update((x) => {
         const current = x.bookings.find((y) => y.ref === ref);
