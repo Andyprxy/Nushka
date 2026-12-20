@@ -6,12 +6,12 @@ export const business = {
   phone: "27799138831",
 };
 export const paths = {
-  "booking/create": "/webhook-test/adt-booking",
-  "transport/create": "/webhook-test/adt-transport",
-  "enquiry/create": "/webhook-test/adt-enquiry",
-  sniffer: "/webhook-test/adt-sniffer",
-  payment: "/webhook-test/adt-payment",
-  history: "/webhook-test/adt-history",
+  "booking/create": "/webhook/adt-booking",
+  "transport/create": "/webhook/adt-transport",
+  "enquiry/create": "/webhook/adt-enquiry",
+  sniffer: "/webhook/adt-sniffer",
+  payment: "/webhook/adt-payment",
+  history: "/webhook/adt-history",
 };
 business.tel = "27115288073";
 business.socials = {
