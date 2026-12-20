@@ -1,3 +1,4 @@
+import { sitePath } from "./site-path.js";
 import { requireStaff } from "./auth.js";
 import {
   read,
@@ -43,7 +44,7 @@ function start() {
     reports: ["Reports", "grid"],
     settings: ["Settings", "tick"],
   };
-  const route = location.pathname.split("/")[2],
+  const route = sitePath.split("/")[2],
     query = new URLSearchParams(location.search);
   const statuses = [
     "Pending",
@@ -54,15 +55,15 @@ function start() {
     "Declined",
   ];
   const main = $("main"),
-    link = (k, filter = "") => "/admin/" + (k ? k + "/" : "") + filter;
+    link = (k, filter = "") => "./admin/" + (k ? k + "/" : "") + filter;
   document.body.insertAdjacentHTML(
     "afterbegin",
-    `<aside><a href="/">${logo}</a><nav>${Object.entries(pages)
+    `<aside><a href="./">${logo}</a><nav>${Object.entries(pages)
       .map(
         ([k, [label, icon]]) =>
           `<a class="${route === k ? "chosen" : ""}" href="${link(k)}">${i(icon)} ${label}</a>`,
       )
-      .join("")}<a href="/">${i("out")} Customer site</a></nav></aside>`,
+      .join("")}<a href="./">${i("out")} Customer site</a></nav></aside>`,
   );
   document.querySelector("nav .chosen").scrollIntoView({block:"nearest",inline:"nearest"});
   let db;
@@ -146,7 +147,7 @@ function start() {
     ];
     const cards = metrics.map(
       ([label, value, url, icon]) =>
-        `<a href="/admin/${url.includes("?") ? url : url + "/"}">${i(icon)}${label}<strong>${value}</strong></a>`,
+        `<a href="./admin/${url.includes("?") ? url : url + "/"}">${i(icon)}${label}<strong>${value}</strong></a>`,
     );
     let html = "",
       action = "";
@@ -156,7 +157,7 @@ function start() {
         (!route
           ? '<div class="metrics">' + cards.slice(0, 4).join("") + "</div>"
           : "") +
-        `<div class="card list"><div class="tools"><h3>${route ? "All bookings" : "Recent bookings"}</h3><input type="search" placeholder="Search bookings" aria-label="Search bookings" id="search">${f("status", "Filter", ["All statuses", ...statuses, "Outstanding", "Approved"], query.get("status") || "All statuses")}${route ? f("departure", "Departure", ["All departures", ...groups], query.get("group")) : ""}</div><div id="rows"></div>${route ? "" : '<a class="all" href="/admin/bookings/">View all bookings →</a>'}</div>` +
+        `<div class="card list"><div class="tools"><h3>${route ? "All bookings" : "Recent bookings"}</h3><input type="search" placeholder="Search bookings" aria-label="Search bookings" id="search">${f("status", "Filter", ["All statuses", ...statuses, "Outstanding", "Approved"], query.get("status") || "All statuses")}${route ? f("departure", "Departure", ["All departures", ...groups], query.get("group")) : ""}</div><div id="rows"></div>${route ? "" : '<a class="all" href="./admin/bookings/">View all bookings →</a>'}</div>` +
         (!route
           ? '<div class="metrics">' +
             cards.slice(4).join("") +
@@ -526,7 +527,7 @@ function start() {
         const rows = filtered(key);
         drawer(
           "Passenger groups",
-          `<div class="scroll"><div class="sheet"><h3>${esc(db.packages.find((p) => p.id === key.split("|")[0]).name)} · ${key.split("|")[1]}</h3>${rows.map((b) => `<p>${open(b)} · ${b.status} · ${b.count} guests<br>${esc(b.stay)} · ${b.rooms} private · ${esc(b.notes)}<br>Deposit ${money(b.deposit)} · Paid ${money(paid(b))} · Due ${money(due(b))}</p>`).join("")}</div><div class="actions">${btn("Export CSV", "csv:" + key)}${btn("Print", "print")}<a href="/admin/bookings/?group=${encodeURIComponent(key)}">Filter bookings</a></div></div>`,
+          `<div class="scroll"><div class="sheet"><h3>${esc(db.packages.find((p) => p.id === key.split("|")[0]).name)} · ${key.split("|")[1]}</h3>${rows.map((b) => `<p>${open(b)} · ${b.status} · ${b.count} guests<br>${esc(b.stay)} · ${b.rooms} private · ${esc(b.notes)}<br>Deposit ${money(b.deposit)} · Paid ${money(paid(b))} · Due ${money(due(b))}</p>`).join("")}</div><div class="actions">${btn("Export CSV", "csv:" + key)}${btn("Print", "print")}<a href="./admin/bookings/?group=${encodeURIComponent(key)}">Filter bookings</a></div></div>`,
         );
       }
       if (op === "csv") manifest(filtered(key));

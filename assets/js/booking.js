@@ -81,7 +81,7 @@ export function booking(kind, p, initial = 2, month = "", refresh) {
  <h3>Contact details</h3>${f("name", "Full name", "text", "", "required minlength=2 maxlength=100 autocomplete=name")}<div class="two">${f("mobile", "Mobile number", "tel", "", 'required pattern="[+]?[0-9 ]{8,18}" autocomplete=tel')}${f("email", "Email address", "email", "", "required autocomplete=email")}</div>
  ${f("notes", "Special requests (optional)", "text", "", "maxlength=600")}
  ${trip ? '<h3>Estimated price</h3><div id="bill"></div><p>Deposits range from R500 to R1,000 per person. Pay the balance in monthly instalments and send proof of payment via WhatsApp. Your request is subject to availability and a final quote.</p>' : ""}
- <label class="check"><input type="checkbox" name="consent" required><span>I agree to the <a href="/terms/" target="_blank">terms</a> and acknowledge the <a href="/privacy/" target="_blank">privacy notice</a>.</span></label></div>
+ <label class="check"><input type="checkbox" name="consent" required><span>I agree to the <a href="./terms/" target="_blank">terms</a> and acknowledge the <a href="./privacy/" target="_blank">privacy notice</a>.</span></label></div>
  <div class="dock">${trip ? '<div class="row">Estimated total <b aria-live="polite" id="total"></b></div>' : ""}${submit(trip ? "Submit booking request" : "Request quotation")}</div></form>`,
   );
   const form = $("#request"),
@@ -149,7 +149,7 @@ export function booking(kind, p, initial = 2, month = "", refresh) {
     if (!dialog.open || !form.isConnected) return;
     drawer(
       "Request received",
-      `<div class="scroll"><h3>${esc(result.ref)}</h3><p>Pending review. ${demo ? "Saved on this browser only. No notification was sent." : "Our team will review your request."} No reservation has been confirmed.</p>${refresh ? btn("View bookings", "done", "primary") : demo ? '<a href="/admin/">Open demo travel desk →</a>' : ""}</div>`,
+      `<div class="scroll"><h3>${esc(result.ref)}</h3><p>Pending review. ${demo ? "Saved on this browser only. No notification was sent." : "Our team will review your request."} No reservation has been confirmed.</p>${refresh ? btn("View bookings", "done", "primary") : demo ? '<a href="./admin/">Open demo travel desk →</a>' : ""}</div>`,
     );
     if (refresh)
       $("[data-act=done]").onclick = () => {

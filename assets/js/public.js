@@ -1,8 +1,9 @@
+import { sitePath } from "./site-path.js";
 import { catalogue, demo } from "./api.js";
 import { i, esc, btn, logo, field as f, pic, $, money, photos } from "./ui.js";
 import { business as co } from "./config.js";
 import { booking } from "./booking.js";
-const [, route, id] = location.pathname.split("/"),
+const [, route, id] = sitePath.split("/"),
   q = new URLSearchParams(location.search);
 const nav = {
   "": "Home",
@@ -17,17 +18,17 @@ const links = (obj) =>
   Object.entries(obj)
     .map(
       ([k, v]) =>
-        `<a class="${route === k ? "active" : ""}" href="/${k ? k + "/" : ""}">${v}</a>`,
+        `<a class="${route === k ? "active" : ""}" href="./${k ? k + "/" : ""}">${v}</a>`,
     )
     .join("");
 const contact = `<a href="mailto:${co.email}">${co.email}</a><a href="tel:+${co.phone}">+27 79 913 8831</a><a href="https://wa.me/${co.phone}">Chat on WhatsApp ${i("out")}</a>`;
 document.body.insertAdjacentHTML(
   "afterbegin",
-  `<header class="${route ? "solid" : ""}"><div class="wrap row"><a href="/">${logo}</a><nav>${links(nav)}</nav><a class="primary" href="/packages/">Book a Trip ${i("arrow")}</a><button aria-label="Menu" aria-expanded="false" id="menu"><svg viewBox="0 0 24 24"><path d="M2 5h20M2 12h20M2 19h20"/></svg></button></div></header>`,
+  `<header class="${route ? "solid" : ""}"><div class="wrap row"><a href="./">${logo}</a><nav>${links(nav)}</nav><a class="primary" href="./packages/">Book a Trip ${i("arrow")}</a><button aria-label="Menu" aria-expanded="false" id="menu"><svg viewBox="0 0 24 24"><path d="M2 5h20M2 12h20M2 19h20"/></svg></button></div></header>`,
 );
 document.body.insertAdjacentHTML(
   "beforeend",
-  `<footer><div class="wrap grid"><div>${logo}<p>${co.name}</p>${demo ? '<a href="/admin/">Demo · Staff portal →</a>' : ""}</div><div>${links(nav)}</div><div>${links({ experiences: "Experiences", gallery: "Gallery", faq: "FAQs", privacy: "Privacy", terms: "Terms" })}${contact}</div></div></footer>`,
+  `<footer><div class="wrap grid"><div>${logo}<p>${co.name}</p>${demo ? '<a href="./admin/">Demo · Staff portal →</a>' : ""}</div><div>${links(nav)}</div><div>${links({ experiences: "Experiences", gallery: "Gallery", faq: "FAQs", privacy: "Privacy", terms: "Terms" })}${contact}</div></div></footer>`,
 );
 const menu = $("#menu");
 menu.onclick = () => {
@@ -73,14 +74,14 @@ const months = [
     ),
 ];
 const month = months.includes(q.get("month")) ? q.get("month") : months[0];
-const discover = `<form class="discover wrap" action="/packages/">${i("pin")}${f("destination", "Destination", locations, dest)}${i("date")}${f("month", "Preferred month", months, month)}${i("users")}${f("count", "Travellers", "number", guests, "min=1 max=999 required")}<button class="blue">${i("search")} Search trips</button></form>`;
-const hero = `<div class="hero"><div id="scenery">${pic("zanzibar", true)}</div><div class="wrap intro"><small>Southern Africa & beyond</small><h1>Discover Africa,<br><em>your way.</em></h1><p>Handpicked holidays, private transfers and tailor-made journeys across Africa and beyond.</p><div class="actions"><a class="primary" href="/packages/">Explore Holiday Packages ${i("arrow")}</a><a class="glass" href="/custom-travel/">Plan a Custom Trip</a></div></div><div class="slider wrap"><span id="caption">${i("pin")} Zanzibar, Tanzania</span><button aria-label="Previous destination" class="circle" data-act="prev">${i("back")}</button><button aria-label="Next destination" class="circle" data-act="next">${i("next")}</button></div></div>${discover}`;
+const discover = `<form class="discover wrap" action="./packages/">${i("pin")}${f("destination", "Destination", locations, dest)}${i("date")}${f("month", "Preferred month", months, month)}${i("users")}${f("count", "Travellers", "number", guests, "min=1 max=999 required")}<button class="blue">${i("search")} Search trips</button></form>`;
+const hero = `<div class="hero"><div id="scenery">${pic("zanzibar", true)}</div><div class="wrap intro"><small>Southern Africa & beyond</small><h1>Discover Africa,<br><em>your way.</em></h1><p>Handpicked holidays, private transfers and tailor-made journeys across Africa and beyond.</p><div class="actions"><a class="primary" href="./packages/">Explore Holiday Packages ${i("arrow")}</a><a class="glass" href="./custom-travel/">Plan a Custom Trip</a></div></div><div class="slider wrap"><span id="caption">${i("pin")} Zanzibar, Tanzania</span><button aria-label="Previous destination" class="circle" data-act="prev">${i("back")}</button><button aria-label="Next destination" class="circle" data-act="next">${i("next")}</button></div></div>${discover}`;
 const routeFor = (p) =>
   ["maputo-ponta", "maputo-bilene", "mozambique-trio"].includes(p.id)
-    ? "/packages/" + p.id + "/"
-    : "/packages/details/?id=" + encodeURIComponent(p.id);
+    ? "./packages/" + p.id + "/"
+    : "./packages/details/?id=" + encodeURIComponent(p.id);
 function path(p) {
-  const url = new URL(routeFor(p), location.origin);
+  const url = new URL(routeFor(p), document.baseURI);
   const form = $(".discover");
   if (form) {
     url.searchParams.set("count", form.elements.count.value);
@@ -97,7 +98,7 @@ const tiles = (items) =>
   grid(
     items.map(
       ([img, name]) =>
-        `<a class="tile" href="/custom-travel/?place=${encodeURIComponent(name)}">${pic(img)}<h3>${name} ${i("arrow")}</h3></a>`,
+        `<a class="tile" href="./custom-travel/?place=${encodeURIComponent(name)}">${pic(img)}<h3>${name} ${i("arrow")}</h3></a>`,
     ),
   );
 const places = section(
@@ -124,7 +125,7 @@ const why = feature(
   "beach",
   "Why travel with Afrika Dzonga?",
   "From a Johannesburg airport pickup to a cross-border group holiday, our South African team can arrange the journey, flights and accommodation together. Share your plans once and ask us about monthly instalments.",
-  '<a href="/contact/">Meet your travel desk →</a>',
+  '<a href="./contact/">Meet your travel desk →</a>',
 );
 const transport = feature(
   "van",
@@ -199,7 +200,7 @@ const pages = {
 };
 if (!main.hasAttribute("role"))
   main.innerHTML = route
-    ? `<div class="inside wrap"><a href="/">Home</a> / ${id ? '<a href="/packages/">Holiday Packages</a> / ' : ""}${esc(selected?.name || nav[route] || route)}<h1>${esc(selected?.name || nav[route] || route)}</h1></div>` +
+    ? `<div class="inside wrap"><a href="./">Home</a> / ${id ? '<a href="./packages/">Holiday Packages</a> / ' : ""}${esc(selected?.name || nav[route] || route)}<h1>${esc(selected?.name || nav[route] || route)}</h1></div>` +
       (id
         ? selected
           ? feature(
@@ -208,7 +209,7 @@ if (!main.hasAttribute("role"))
               `${esc(selected.description)}<br>${selected.year} · ${esc(selected.country)} · ${selected.nights} nights<br>${esc(selected.includes)}. ${esc(selected.excludes)}. Transport: ${esc(selected.transport)}. Request departure dates. Prices assume two sharing. A private room adds ${money(selected.supplement)} per night. Groups of ${selected.threshold}+ receive ${selected.discount}% off. Deposits are R500–R1,000 per person. Pay the balance in monthly instalments and send proof via WhatsApp.`,
               btn("Book Now", "book:" + selected.id, "primary"),
             ) + faq
-          : '<section class="wrap">Package unavailable. <a href="/packages/">Browse holidays</a></section>'
+          : '<section class="wrap">Package unavailable. <a href="./packages/">Browse holidays</a></section>'
         : route === "gallery" || route === "terms" || route === "privacy"
           ? '<section class="wrap">' + pages[route] + "</section>"
           : pages[route])
@@ -217,7 +218,7 @@ if (!main.hasAttribute("role"))
         "Handpicked for you",
         "Featured holiday packages",
         grid(list.slice(0, 3).map(trip)),
-        `<a href="/packages/">View all packages ${i("arrow")}</a>`,
+        `<a href="./packages/">View all packages ${i("arrow")}</a>`,
       ) +
       places +
       experiences +
@@ -249,7 +250,7 @@ if ($("#results")) {
     );
     $("#results").innerHTML = items.length
       ? grid(items.map(trip))
-      : 'No matching holidays. <a href="/packages/">Clear filters</a> or <a href="/custom-travel/">request a custom trip</a>.';
+      : 'No matching holidays. <a href="./packages/">Clear filters</a> or <a href="./custom-travel/">request a custom trip</a>.';
   };
   main.onchange = filters;
   filters();

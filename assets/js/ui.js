@@ -54,10 +54,10 @@ export const photos = {
 };
 export const pic = (k, fast = false) =>
   Object.hasOwn(photos, k)
-    ? `<img src="/assets/images/${k}.webp" srcset="/assets/images/${k}-sm.webp 620w, /assets/images/${k}.webp 1000w" sizes="${fast ? "100vw" : "(max-width:760px) 100vw,40vw"}" alt="${photos[k]}" ${fast ? 'fetchpriority="high"' : 'loading="lazy"'}>`
+    ? `<img src="./assets/images/${k}.webp" srcset="./assets/images/${k}-sm.webp 620w, ./assets/images/${k}.webp 1000w" sizes="${fast ? "100vw" : "(max-width:760px) 100vw,40vw"}" alt="${photos[k]}" ${fast ? 'fetchpriority="high"' : 'loading="lazy"'}>`
     : "";
 export const logo =
-  '<img class="logo" src="/assets/images/logo.png" alt="Afrika Dzonga Travel & Tours">';
+  '<img class="logo" src="./assets/images/logo.png" alt="Afrika Dzonga Travel & Tours">';
 export const btn = (label, action, cls = "") =>
   `<button type="button" class="${cls}" data-act="${esc(action)}">${label}</button>`;
 export const field = (
