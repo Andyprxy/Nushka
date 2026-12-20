@@ -1,84 +1,36 @@
-export const testing = mode === "test";
-import { paths, base, mode } from "./config.js";
-export const demo = mode === "demo";
-import { packages } from "./config.js";
+import { paths, base, packages } from "./config.js?v=prod27";
+
 export async function request(path, body, ref) {
+  if (!Object.hasOwn(paths,path)) throw Error("Unknown service.");
   const staff = ["sniffer", "payment", "history"].includes(path);
-  if (
-    !testing ||
-    !Object.hasOwn(paths, path) ||
-    !paths[path].startsWith("/webhook-test/")
-  )
-    throw Error("Test connection unavailable.");
-  const headers = {};
-  if (body) headers["Content-Type"] = "application/json";
-  const url =
-    base + paths[path] + (ref ? "?bookingId=" + encodeURIComponent(ref) : "");
+  const url = new URL(paths[path],base);
+  if (ref) url.searchParams.set("bookingId", ref);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 25000);
   let res;
   try {
     res = await fetch(url, {
       method: body ? "POST" : "GET",
-      headers,
-      credentials:
-        staff && !location.hostname.endsWith(".github.io") ? "include" : "omit",
-      body: body && JSON.stringify(body),
-      cache: "no-store",
-      redirect: "error",
-      signal: AbortSignal.timeout(25000),
+      headers: body ? {"Content-Type":"application/json"} : {},
+      credentials: staff && !location.hostname.endsWith(".github.io") ? "include" : "omit",
+      body: body ? JSON.stringify(body) : undefined,
+      cache:"no-store", redirect:"error", signal:controller.signal
     });
     if (!res.ok) throw Error();
-    const data = await res.json();
-    if (data.error) throw Error();
-    if (
-      !staff &&
-      (!data.persisted ||
-        data.submission !== body.submission ||
-        !/^ADT-\d{4}-\d+$/.test(data.ref))
-    )
-      throw Error();
+    let data = await res.json();
+    if (Array.isArray(data) && data.length===1) data=data[0];
+    if (!data || data.error || data.success===false) throw Error();
+    if (!staff && (data.persisted !== true || data.submission!==body.submission ||
+          !/^ADT-\d{4}-\d+$/.test(data.ref))) throw Error();
     return data;
   } catch {
-    if (path === "sniffer") {
-      if ([401, 403].includes(res?.status))
-        throw Error(
-          "Access denied. Check Cloudflare and set the n8n sniffer’s Authentication to None.",
-        );
-      if (res?.status === 404)
-        throw Error(
-          "Start Listen for test event on adt-sniffer in n8n, then retry.",
-        );
-      if (res?.status === 422)
-        throw Error(
-          "Check the Bookings and Finance rows in the n8n execution.",
-        );
-      if (res?.ok)
-        throw Error(
-          "The sniffer did not return a booking list. Check Respond to Webhook in n8n.",
-        );
-      if (res)
-        throw Error(
-          "Sniffer returned HTTP " + res.status + ". Check the n8n execution.",
-        );
-      throw Error(
-        "Cannot reach adt-sniffer. Check the listener, authentication and allowed origin.",
-      );
-    }
-    throw Error(
-      body
-        ? "Save unconfirmed. Check Sheets before retrying with the same reference."
-        : "Check the test listener and network access, then retry.",
-    );
-  }
+    if (!staff) throw Error("We couldn’t confirm your request. Retry here with the same details or check with us on WhatsApp before submitting again.");
+    if ([401,403].includes(res?.status)) throw Error("Staff access denied. Sign in via Cloudflare and refresh.");
+    if (path==="payment") throw Error("Payment not confirmed. Refresh payment history and check the reference before retrying.");
+    throw Error("Unable to load " + (path==="history"?"payment history":"bookings") +
+      (res ? (res.ok ? " (unexpected response)" : " (HTTP " + res.status + ")") : "") +
+      ". Check staff access and the production " + paths[path] + " workflow.");
+  } finally { clearTimeout(timer); }
 }
-export async function catalogue() {
-  if (testing) return packages.filter((p) => p.published);
-  if (!demo) throw Error("Connection disabled");
-  return (await import("./store.js"))
-    .read()
-    .packages.filter((p) => p.published);
-}
-export async function send(data) {
-  return demo
-    ? (await import("./store.js")).create(data)
-    : request(data.kind + "/create", data);
-}
+export const catalogue = async () => packages.filter(p=>p.published);
+export const send = data => request(data.kind+"/create",data);

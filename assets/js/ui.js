@@ -57,7 +57,7 @@ export const pic = (k, fast = false, mini = false) =>
   Object.hasOwn(photos, k)
     ? mini
       ? `<img src="./assets/images/${k}-mini.webp" alt="" loading="lazy">`
-      : `<img src="./assets/images/${k}.webp" srcset="./assets/images/${k}-sm.webp ${k === "van" ? 600 : 620}w, ./assets/images/${k}.webp ${k === "van" ? 780 : ["road", "safari"].includes(k) ? 1500 : 1000}w" sizes="${fast ? "100vw" : "(max-width:760px) 100vw,40vw"}" alt="${photos[k]}" ${fast ? 'fetchpriority="high"' : 'loading="lazy"'}>`
+      : `<img src="./assets/images/${k}.webp" srcset="./assets/images/${k}-sm.webp ${k === "van" ? 600 : 620}w, ./assets/images/${k}.webp ${k === "van" ? 780 : ["road", "safari"].includes(k) ? 1500 : ["ponta","bilene","coast"].includes(k) ? 1600 : 1000}w${["ponta","bilene","coast"].includes(k) ? `, ./assets/images/${k}-4k.webp 3840w` : ""}" sizes="${fast ? "100vw" : "(max-width:760px) 100vw,40vw"}" alt="${photos[k]}" ${fast ? 'fetchpriority="high"' : 'loading="lazy"'}>`
     : "";
 export const logo =
   '<img class="logo" src="./assets/images/logo.webp" alt="Afrika Dzonga Travel & Tours">';
@@ -88,6 +88,8 @@ export function bind(form, fn) {
     if (b.disabled) return;
     b.disabled = true;
     const err = form.querySelector("[role=alert]");
+    if (err) err.textContent="";
+    form.setAttribute("aria-busy","true");
     try {
       const data = Object.fromEntries(new FormData(form));
       for (let key in data) {
@@ -100,6 +102,7 @@ export function bind(form, fn) {
       if (err) err.textContent = ex.message;
       else alert(ex.message);
     } finally {
+      form.removeAttribute("aria-busy");
       b.disabled = false;
     }
   };

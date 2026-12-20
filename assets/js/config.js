@@ -1,4 +1,4 @@
-export const mode = "test",
+export const mode = "production",
   base = "https://engine.automania.cloud";
 export const business = {
   name: "Afrika Dzonga Travel & Tours (Pty) Ltd",

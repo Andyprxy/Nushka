@@ -1,4 +1,4 @@
-import { dateSelect, upcoming } from "./schedule.js";
+import { dateSelect, upcoming } from "./schedule.js?v=prod27";
 import {
   field as f,
   drawer,
@@ -12,9 +12,10 @@ import {
   money,
   esc,
   today,
-} from "./ui.js";
-import { price } from "./pricing.js";
-import { send, demo } from "./api.js";
+} from "./ui.js?v=prod27";
+import { price } from "./pricing.js?v=prod27";
+import { business } from "./config.js?v=prod27";
+import { send } from "./api.js?v=prod27";
 export function breakdown(p, count, rooms, q) {
   const line = (a, b) =>
     `<div class="row"><span>${a}</span><strong>${money(b)}</strong></div>`;
@@ -78,7 +79,7 @@ export function booking(kind, p, initial = 2, month = "", refresh) {
         f("interests", "Travel interests");
   drawer(
     title,
-    `<form id="request"><div class="scroll">${demo ? '<small class="notice">Saved on this device only · Contact us to book</small>' : '<small class="notice">Test booking · Use fictional details only</small>'}${details}
+    `<form id="request"><div class="scroll">${details}
  <h3>Contact details</h3>${f("name", "Full name", "text", "", "required minlength=2 maxlength=100 autocomplete=name")}<div class="two">${f("mobile", "Mobile number", "tel", "", 'required pattern="[+]?[0-9 ]{8,18}" autocomplete=tel')}${f("email", "Email address", "email", "", "required autocomplete=email")}</div>
  ${f("notes", "Special requests (optional)", "text", "", "maxlength=600")}
  ${trip ? '<h3>Estimated price</h3><div id="bill"></div><p>Pay the balance in monthly instalments and send proof of payment via WhatsApp. Your request is subject to availability and a final quote.</p>' : ""}
@@ -120,24 +121,39 @@ export function booking(kind, p, initial = 2, month = "", refresh) {
       e.back.min = e.date.value + "T" + e.time.value;
     };
   bind(form, async (data) => {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email) || data.email.length>160) throw Error("Enter a valid email address.");
     if (data.mobile.replace(/\D/g, "").length < 8)
       throw Error("Enter a valid mobile number.");
     if (data.back && data.back <= data.date + "T" + data.time)
       throw Error("Return must follow collection.");
     if (trip && !upcoming(p).includes(data.date))
       throw Error("Select a listed departure.");
-    const result = await send({
+    let result;
+    try {
+      result = await send({
       ...data,
       count: +data.count,
       rooms: +data.rooms || 0,
       kind,
       packageId: p?.id,
       submission,
-    });
+      });
+    } catch (err) {
+      if (form.isConnected) {
+        const link=form.querySelector(".backup") || document.createElement("a");
+        link.className="backup";
+        link.target="_blank";
+        link.rel="noopener";
+        link.textContent="Contact the desk on WhatsApp";
+        link.href="https://wa.me/"+business.phone+"?text="+encodeURIComponent("Hello Afrika Dzonga, please check my "+(trip ? p.name+" booking" : ride ? "transport quote" : "custom trip enquiry")+" for "+data.date+" ("+data.count+" travellers). My online submission was not confirmed.");
+        form.querySelector(".dock").append(link);
+      }
+      throw err;
+    }
     if (!dialog.open || !form.isConnected) return;
     drawer(
       "Request received",
-      `<div class="scroll"><h3>${esc(result.ref)}</h3><p>Pending review. ${demo ? "Saved on this browser only. No notification was sent." : "Saved in the test spreadsheet."} No reservation has been confirmed.</p>${refresh ? btn(demo ? "View bookings" : "Refresh bookings", "done", "primary") : demo ? '<a href="./admin/">Open travel desk →</a>' : ""}</div>`,
+      `<div class="scroll"><h3>${esc(result.ref)}</h3><p>Our travel desk will review your request. Keep this reference for follow-up. Your trip is subject to confirmation.</p>${refresh ? btn("Refresh bookings", "done", "primary") : `<a class="blue" href="https://wa.me/${business.phone}?text=${encodeURIComponent("Hello Afrika Dzonga, please check my request " + result.ref)}" target="_blank" rel="noopener">Follow up on WhatsApp</a>` }</div>`,
     );
     if (refresh)
       $("[data-act=done]").onclick = () => {

@@ -1378,10 +1378,6 @@ body:not(:has(aside)) main:has(#connect) {
 #connect [role="alert"] {
   color: #a43b20;
 }
-.sheet-test [data-act="manage"],
-.sheet-test [data-act="dep"] {
-  display: none;
-}
 
 .deskNotice {
   display: flex;
@@ -1403,7 +1399,7 @@ body:not(:has(aside)) main:has(#connect) {
   background: #fff2dc;
   border: 1px solid #efd6aa;
 }
-.sheet-test button:disabled {
+button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }

@@ -1,4 +1,4 @@
-import { delivery, receiptData, receiptPaper } from "./receipt.js";
+import { delivery, receiptData, receiptPaper } from "./receipt.js?v=prod27";
 import {
   $,
   esc,
@@ -10,18 +10,18 @@ import {
   field as f,
   today,
   i,
-} from "./ui.js";
-import { business as co } from "./config.js";
-import { paid, due } from "./pricing.js";
-import { read, update } from "./store.js";
-import { range } from "./schedule.js";
+} from "./ui.js?v=prod27";
+import { business as co } from "./config.js?v=prod27";
+import { paid, due } from "./pricing.js?v=prod27";
+import { read, update } from "./store.js?v=prod27";
+import { range } from "./schedule.js?v=prod27";
 
 const number = (db, type) =>
   (type === "Invoice" ? "INV" : type === "Statement" ? "STM" : "REC") +
   "-" +
   today().slice(0, 4) +
   "-" +
-  String(db.documents.length + 1).padStart(4, "0");
+  crypto.randomUUID().slice(0, 13).toUpperCase();
 const date = (d) =>
   d
     ? new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", {
@@ -142,7 +142,7 @@ export function openReceipt(ref, reference, render, channel) {
     if (existing) return existing;
     const record = {
       type: "Receipt",
-      no: number(db, "Receipt"),
+      no: "REC-" + b.ref.slice(4) + "-" + (b.transactions.indexOf(t)+1),
       at: today(),
       b: {
         ref,
@@ -209,7 +209,7 @@ export function prepare(ref, type, render) {
   const statement = type === "Statement";
   const editor = statement
     ? `<form id="editor"><small>Payment statement</small><div class="autofill"><strong>${esc(b.name)}</strong><sub>${esc(b.ref)} · ${esc(b.p.name)}</sub></div>
- <p>Full payment history through ${date(at)}. Saving keeps a copy with these balances even if more payments are recorded.</p>
+ <p>Full payment history through ${date(at)}. Saving keeps a session copy with these balances even if more payments are recorded.</p>
  <label>Statement note<textarea name="notes" maxlength="320" rows="4" placeholder="Optional message for the customer"></textarea></label><div role="alert"></div></form>`
     : `<form id="editor">
  <div class="autofill"><strong>${esc(b.name)}</strong><sub>${esc(b.ref)} · ${range(b.date, b.p.nights)}</sub></div>
@@ -271,7 +271,7 @@ export function prepare(ref, type, render) {
       update((x) => {
         const current = x.bookings.find((y) => y.ref === ref);
         if (
-          number(x, type) !== no ||
+          x.documents.some(d=>d.no===no) ||
           JSON.stringify(current) !== JSON.stringify(b)
         )
           throw Error(

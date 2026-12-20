@@ -1,4 +1,4 @@
-import { today, esc } from "./ui.js";
+import { today, esc } from "./ui.js?v=prod27";
 const asDate = (iso) => new Date(iso + "T12:00:00Z");
 const fmt = (d, opts) =>
   d.toLocaleDateString("en-GB", { ...opts, timeZone: "UTC" });

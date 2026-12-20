@@ -1,9 +1,9 @@
-import { range, upcoming, monthName } from "./schedule.js";
-import { sitePath } from "./site-path.js";
-import { catalogue, demo } from "./api.js";
-import { i, esc, btn, logo, field as f, pic, $, money, photos } from "./ui.js";
-import { business as co } from "./config.js";
-import { booking } from "./booking.js";
+import { range, upcoming, monthName } from "./schedule.js?v=prod27";
+import { sitePath } from "./site-path.js?v=prod27";
+import { catalogue } from "./api.js?v=prod27";
+import { i, esc, btn, logo, field as f, pic, $, money, photos } from "./ui.js?v=prod27";
+import { business as co } from "./config.js?v=prod27";
+import { booking } from "./booking.js?v=prod27";
 const [, route, id] = sitePath.split("/"),
   q = new URLSearchParams(location.search);
 const nav = {
@@ -51,6 +51,8 @@ const socials =
     )
     .join("") +
   "</div>";
+document.querySelector("header")?.remove();
+document.querySelector("footer")?.remove();
 document.body.insertAdjacentHTML(
   "afterbegin",
   `<header class="${route ? "solid" : ""}"><div class="wrap row"><a href="./">${logo}</a><nav>${links(nav)}</nav><a class="primary" href="./packages/">Book a Trip ${i("arrow")}</a><button aria-label="Menu" aria-expanded="false" id="menu"><svg viewBox="0 0 24 24"><path d="M2 5h20M2 12h20M2 19h20"/></svg></button></div></header>`,
@@ -68,6 +70,7 @@ document.onkeydown = (e) => {
 };
 onscroll = () => $("header").classList.toggle("solid", !!route || scrollY > 40);
 const main = $("main");
+
 let list = [];
 try {
   list = (await catalogue())
@@ -80,6 +83,7 @@ try {
     "</section>";
   document.querySelector("main").setAttribute("role", "alert");
 }
+if (main.hasAttribute("data-snapshot")) main.replaceChildren();
 const selected = list.find(
   (p) => p.id === id || (id === "details" && p.id === q.get("id")),
 );
@@ -113,8 +117,8 @@ const months = [
 ];
 const month = months.includes(q.get("month")) ? q.get("month") : months[0];
 const discover = `<form class="discover wrap" action="./packages/">${i("pin")}${f("destination", "Destination", locations, dest)}${i("date")}${f("month", "Departure month", months, month)}${i("users")}${f("count", "Travellers", "number", guests, "min=1 max=999 required")}<button class="blue">${i("search")} Search trips</button></form>`;
-const ocean = `<picture><source media="(max-width:650px)" srcset="./assets/images/ocean-mobile.webp"><img src="./assets/images/ocean.webp" srcset="./assets/images/ocean-md.webp 1200w, ./assets/images/ocean.webp 1942w" sizes="100vw" fetchpriority="high" alt="A dhow sailing along the Mozambique coast"></picture>`;
-const hero = `<div class="hero"><div id="scenery">${ocean}</div><div class="wrap intro"><small>Mozambique · 2027 departures</small><h1>Escape to<br><em>Mozambique.</em></h1><p>From Maputo’s markets to the shores of Ponta D’Ouro. Choose a two or three-night getaway with return road transport and breakfast.</p><div class="actions"><a class="primary" href="./packages/">Explore packages ${i("arrow")}</a><a class="glass" href="./custom-travel/">Plan a Custom Trip</a></div></div><div class="slider wrap"><span id="caption">${i("pin")} Mozambique · Indian Ocean</span><button aria-label="Previous destination" class="circle" data-act="prev">${i("back")}</button><button aria-label="Next destination" class="circle" data-act="next">${i("next")}</button></div></div>${discover}`;
+const ocean = `<picture><source media="(max-width:650px)" srcset="./assets/images/ocean-mobile-sm.webp 720w, ./assets/images/ocean-mobile.webp 1080w, ./assets/images/ocean-mobile-4k.webp 2161w" sizes="100vw"><img src="./assets/images/ocean.webp" srcset="./assets/images/ocean-md.webp 1200w, ./assets/images/ocean.webp 1942w, ./assets/images/ocean-4k.webp 3840w" sizes="100vw" fetchpriority="high" alt="A dhow sailing along the Mozambique coast"></picture>`;
+const hero = `<div class="hero"><div id="scenery">${ocean}</div><div class="wrap intro"><small>South Africa to Mozambique · 2027</small><h1>Escape to<br><em>Mozambique.</em></h1><p>From Maputo’s markets to the beaches of Ponta D’Ouro. Two nights from R3,850 per person, including return road transport and breakfast.</p><div class="actions"><a class="primary" href="./packages/">Explore packages ${i("arrow")}</a><a class="glass" href="./custom-travel/">Plan a Custom Trip</a></div></div><div class="slider wrap"><span id="caption" aria-live="polite">${i("pin")} Mozambique · Indian Ocean</span><button aria-label="Previous destination" class="circle" data-act="prev">${i("back")}</button><button aria-label="Next destination" class="circle" data-act="next">${i("next")}</button></div></div>${discover}`;
 const routeFor = (p) =>
   [
     "maputo-ponta",
@@ -132,7 +136,7 @@ function path(p) {
     url.searchParams.set("count", form.elements.count.value);
     url.searchParams.set("month", form.elements.month.value);
   }
-  return esc(url.pathname + url.search);
+  return esc(routeFor(p) + url.search);
 }
 function bookButton(p, cls = "blue") {
   return upcoming(p).length && p.deposit
@@ -178,7 +182,7 @@ const tiles = (items) =>
   grid(
     items.map(
       ([img, name]) =>
-        `<a class="tile" href="./custom-travel/?place=${encodeURIComponent(name)}">${pic(img)}<h3>${name} ${i("arrow")}</h3></a>`,
+        `<a class="tile" href="${name==="Mozambique" ? "./packages/" : "./custom-travel/?place="+encodeURIComponent(name)}">${pic(img)}<h3>${name} ${i("arrow")}</h3></a>`,
     ),
   );
 const places = section(
@@ -209,9 +213,9 @@ const why = feature(
 );
 const transport = feature(
   "van",
-  "From door to destination",
-  "Request an airport transfer, chauffeur or long-distance group shuttle. Tell us your route, passenger count and luggage needs for a tailored quotation.",
-  btn("Request transport " + i("arrow"), "transport", "blue"),
+  "Johannesburg transfers and group travel",
+  "Planning an airport pickup in Johannesburg or a long-distance trip with friends? Request a private transfer, chauffeur or group shuttle. Include the collection time, passenger count and luggage so we can quote for the right vehicle.",
+  `<div class="actions">${btn("Request transport " + i("arrow"), "transport", "blue")}<a class="ask" href="${chat()}?text=Hello%20Afrika%20Dzonga%2C%20please%20quote%20for%20a%20transfer." target="_blank" rel="noopener">${whatsIcon} WhatsApp quote</a></div>`,
 );
 const custom = feature(
   "cape",
@@ -261,9 +265,23 @@ const catalog =
   discover +
   `<details class="wrap refine"><summary>More filters</summary><div class="filters">${f("region", "Travel", ["All regions", "International", "Domestic"])}${f("cap", "Per person", ["Any price", "Up to R4,000", "Up to R5,000"])}${f("length", "Duration", ["Any length", ...new Set(list.map((p) => p.nights + " nights"))])}</div></details><section class="wrap offers"><p>Choose a published departure. The travel desk will confirm seats.</p><div id="results"></div></section>` +
   inspiration;
+const headings = {
+  packages:"Mozambique holiday packages for 2027",
+  destinations:"Destinations in South Africa and beyond",
+  transport:"Airport transfers and private shuttles",
+  "custom-travel":"Tailor-made holidays from South Africa",
+  about:"About Afrika Dzonga Travel & Tours",
+  contact:"Contact our South African travel desk",
+  faq:"Booking and payment questions",
+  terms:"Booking terms", privacy:"Privacy notice", gallery:"Travel gallery", experiences:"Safari, island and group holidays"
+};
 const pages = {
   packages: catalog,
-  destinations: places + inspiration + experiences,
+  destinations: section("Mozambique", "City, beach or lagoon?", grid([
+    ["maputo-ponta","Maputo & Ponta D’Ouro","Combine the capital’s markets and South Beach with a weekend on the Indian Ocean. The two-night trip leaves on selected Fridays and returns on Sunday."],
+    ["maputo-bilene","Maputo & Bilene","Looking for a lagoon break? Ask about two nights in Maputo and Bilene. The desk can confirm departures, the deposit and transport before you book."],
+    ["mozambique-trio","Maputo, Bilene & Ponta D’Ouro","Travel Friday to Monday to include the city, lagoon and open coast in one trip. Compare dates and plan monthly instalments after the deposit."]
+  ].map(([id,title,body])=>`<article><h3>${title}</h3><p>${body}</p><a href="./packages/${id}/">Explore ${title} →</a></article>`))) + places + inspiration + experiences,
   experiences: experiences + custom,
   transport,
   "custom-travel": custom,
@@ -272,7 +290,7 @@ const pages = {
   faq,
   gallery: grid(Object.keys(photos).map((k) => pic(k))),
   privacy:
-    "<p>We request contact and travel details to prepare your quotation and manage your trip. Avoid identity documents, banking and health information. Contact us for access, corrections or deletion. In test mode, requests go to a private test spreadsheet. Use fictional details only. Contact us directly to arrange travel.</p>" +
+    "<p>We request contact and travel details to prepare your quotation and manage your trip. Avoid identity documents, banking and health information. Contact us for access, corrections or deletion. Requests are processed through our booking system using n8n and Google Sheets. We use your email address and phone number to follow up. WhatsApp links open a separate service. Please contact the travel desk with any privacy questions.</p>" +
     help,
   terms:
     "<p>Requests are subject to a written quotation, availability and payment of the deposit. Sharing assumptions, inclusions, private rooms, payment dates and cancellation terms must be agreed before payment. Online submissions create no reservation or obligation.</p>" +
@@ -280,7 +298,7 @@ const pages = {
 };
 if (!main.hasAttribute("role"))
   main.innerHTML = route
-    ? `<div class="inside wrap"><a href="./">Home</a> / ${id ? '<a href="./packages/">Holiday Packages</a> / ' : ""}${esc(selected?.name || nav[route] || route)}<h1>${esc(selected?.name || nav[route] || route)}</h1></div>` +
+    ? `<div class="inside wrap"><a href="./">Home</a> / ${id ? '<a href="./packages/">Holiday Packages</a> / ' : ""}${esc(selected?.name || nav[route] || route)}<h1>${esc(selected?.name || headings[route] || "Holiday packages")}</h1></div>` +
       (id
         ? selected
           ? itinerary(selected)
@@ -291,7 +309,7 @@ if (!main.hasAttribute("role"))
     : hero +
       section(
         "Mozambique · 2027",
-        "Mozambique getaways",
+        "Mozambique holiday packages",
         grid(
           list
             .filter((p) => p.year === 2027)
@@ -343,6 +361,7 @@ if ($("#results")) {
       : 'No matching holidays. <a href="./packages/">Clear filters</a> or <a href="./custom-travel/">request a custom trip</a>.';
   };
   main.onchange = filters;
+  $("#results").setAttribute("aria-live","polite");
   filters();
 }
 let slide = 0;
@@ -360,6 +379,7 @@ main.onclick = (e) => {
     $("#caption").innerHTML = i("pin") + " " + label;
   } else if (action.startsWith("book:")) {
     const p = list.find((p) => p.id === action.slice(5));
+    if ($(".discover") && !$(".discover").reportValidity()) return;
     const choice =
       e.target.closest("[data-act]").dataset.date ||
       $("[name=month]")?.value ||
@@ -380,5 +400,6 @@ main.onclick = (e) => {
 if (route === "custom-travel" && q.get("place") && !main.hasAttribute("role"))
   booking("enquiry", q.get("place"));
 
+if(id && !selected) document.querySelector('meta[name="robots"]').content="noindex,follow";
 if (location.hash === "#dates")
   document.querySelector("#dates")?.scrollIntoView();

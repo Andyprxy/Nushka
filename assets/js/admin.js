@@ -1,19 +1,7 @@
-import { mode } from "./config.js";
-import { bootstrap, syncEntry, useExamples } from "./store.js";
-import { testing } from "./api.js";
-import { dateSelect, upcoming, range } from "./schedule.js";
-import { sitePath } from "./site-path.js";
-import { requireStaff } from "./auth.js";
-import {
-  read,
-  update,
-  reset,
-  amend,
-  transaction,
-  active,
-  customer,
-  seats,
-} from "./store.js";
+import { mode } from "./config.js?v=prod27";
+import { bootstrap, syncEntry, read, active, customer } from "./store.js?v=prod27";
+import { upcoming, range } from "./schedule.js?v=prod27";
+import { sitePath } from "./site-path.js?v=prod27";
 import {
   $,
   esc,
@@ -28,15 +16,14 @@ import {
   pic,
   today,
   logo,
-  photos,
-} from "./ui.js";
-import { paid, due, paymentStatus } from "./pricing.js";
-import { booking } from "./booking.js";
-import { prepare, showDocument, openReceipt } from "./documents.js";
-import { summary, manifest, progress } from "./reports.js";
-if (testing || requireStaff()) start();
+
+} from "./ui.js?v=prod27";
+import { paid, due, paymentStatus } from "./pricing.js?v=prod27";
+import { booking } from "./booking.js?v=prod27";
+import { prepare, showDocument, openReceipt } from "./documents.js?v=prod27";
+import { summary, manifest, progress } from "./reports.js?v=prod27";
+start();
 function start() {
-  if (testing) document.body.classList.add("sheet-test");
   const pages = {
     "": ["Overview", "grid"],
     bookings: ["Bookings", "bag"],
@@ -70,7 +57,7 @@ function start() {
   let db,
     loading = false,
     connectionError = "",
-    loaded = !testing;
+    loaded = false;
   async function connect() {
     if (loading) return;
     loading = true;
@@ -81,14 +68,14 @@ function start() {
       connectionError = "";
     } catch (e) {
       connectionError = e.message;
-      if (!loaded) useExamples();
+
     } finally {
       loading = false;
       render();
     }
   }
   function lockPreview() {
-    if (!testing || (!loading && !connectionError)) return;
+    if (!loading && !connectionError) return;
     document
       .querySelectorAll("main [data-act],dialog [data-act]")
       .forEach((el) => {
@@ -215,6 +202,11 @@ function start() {
       main.innerHTML = `<div class="heading"><h1>${route ? pages[route][0] : "Booking overview"}</h1></div><div role="status" class="deskNotice">Loading bookings and payments…</div>`;
       return;
     }
+    if (!loaded) {
+      db={bookings:[]};
+      main.innerHTML = `<div class="heading"><h1>Travel desk</h1></div><div role="alert" class="deskNotice">${esc(connectionError)}${btn("Try again","reload","secondary")}</div>`;
+      return;
+    }
     db = read();
     const all = db.bookings.filter((b) => !closed(b)),
       pending = all.filter((b) => !active(b));
@@ -251,7 +243,7 @@ function start() {
       ],
       invoices: ["All documents", "Invoices", "Receipts", "Statements"],
     };
-    if (testing) {
+    {
       controls[""] = btn("Refresh data", "reload", "secondary") + controls[""];
       controls.bookings = controls[""];
     }
@@ -267,11 +259,11 @@ function start() {
     const notice = loading
       ? '<div class="deskNotice" role="status">Refreshing bookings…</div>'
       : connectionError
-        ? `<div class="deskNotice" role="alert"><div><strong>${loaded ? "Last loaded records" : "Sample records"} · Read only</strong><br>${esc(connectionError)}</div>${btn("Try again", "reload", "secondary")}</div>`
+        ? `<div class="deskNotice" role="alert"><div><strong>Last loaded records · Read only</strong><br>${esc(connectionError)}</div>${btn("Try again", "reload", "secondary")}</div>`
         : "";
     main.innerHTML = `${notice}<div class="row heading"><div><small>Afrika Dzonga / Travel desk</small><h1>${route ? pages[route][0] : "Booking overview"}</h1></div><div class="actions">${controls[route]}</div></div>${!route ? summary(all) : ""}
     <div class="card list">${tools || '<div class="tools"><h3>Recent bookings</h3><a href="./admin/bookings/?status=All+bookings">View all bookings →</a></div>'}<div id="rows"></div></div><div id="below"></div>
-    <p class="foot">${testing ? "Test workspace · Documents last until reload · " + btn("Refresh data", "reload") : "Changes stay on this browser · " + btn("Reset records", "reset")}</p>`;
+    <p class="foot">Documents stay open until reload. Save a PDF for your records. · ${btn("Refresh data","reload")}</p>`;
     const renderRows = () => {
       const term = ($("#search")?.value || "").trim().toLowerCase(),
         mode = $("#mode")?.value;
@@ -434,7 +426,7 @@ function start() {
         ...new Set(all.filter((b) => b.date >= today()).map(group)),
       ].sort((a, b) => a.split("|")[1].localeCompare(b.split("|")[1]));
       $("#below").innerHTML =
-        `<div class="card list scheduled"><div class="tools"><h3>Upcoming departures</h3>${btn("Manage packages", "manage")}${btn("Set capacity", "dep")}</div>${table(
+        `<div class="card list scheduled"><div class="tools"><h3>Upcoming departures</h3></div>${table(
           [
             "Trip",
             "Dates",
@@ -469,7 +461,7 @@ function start() {
               esc(r.destination) +
                 " · " +
                 (r.kind === "transport" ? "Transport" : "Custom"),
-              r.date,
+              esc(r.date),
               esc(r.status),
               btn("Review", "lead:" + r.ref),
             ]),
@@ -525,11 +517,6 @@ function start() {
     );
     bind($("dialog form"), save);
   }
-  function finish(fn) {
-    update(fn);
-    dialog.close();
-    render();
-  }
   const contact = (b) =>
     `<p>${esc(b.email)} · ${esc(b.mobile)}</p><div class="actions"><a href="mailto:${encodeURIComponent(b.email)}">Email</a><a href="tel:${esc(b.mobile)}">Call</a><a href="https://wa.me/${b.mobile.replace(/\D/g, "").replace(/^0/, "27")}">WhatsApp</a></div>`;
   function customerRecord(ref) {
@@ -560,49 +547,19 @@ function start() {
     const history = ledger(b);
     const info = `<h3>${esc(b.name)}</h3>${contact(b)}<h3>${esc(b.p.name)}</h3><p>${esc(b.stay)} · ${esc(b.notes)}</p>${status(displayStatus(b))} ${paymentStatus(b)}
  <div class="balance">${progress(b)}<p>${paid(b) >= b.deposit ? "Deposit secured · " + money(b.deposit) : money(b.deposit - paid(b)) + " still needed for the deposit"}</p></div>
- <div class="actions">${btn("Record payment", "pay:" + ref, "blue")}${btn("Invoice", "Invoice:" + ref)}${paid(b) > 0 ? btn("Receipt", "Receipt:" + ref) : ""}</div><h3>Payment history</h3>${history || "No payments"}<h3>Reservation</h3>`;
+ <div class="actions">${btn(!due(b) ? "Record refund" : paid(b)<b.deposit ? "Record deposit" : "Record payment", "pay:" + ref, "blue")}${btn("Invoice", "Invoice:" + ref)}${paid(b) > 0 ? btn("Receipt", "Receipt:" + ref) : ""}</div><h3>Payment history</h3>${history || "No payments"}<h3>Reservation</h3>`;
     let attachment = "";
     if (/^https:\/\/drive\.google\.com\//.test(b.fileURL))
       attachment = `<p><a href="${esc(b.fileURL)}" rel="noopener noreferrer" target="_blank">Open booking file ↗</a></p>`;
-    if (testing) {
+    {
       drawer(
         ref,
         `<div class="scroll">${info}${range(b.date, b.p.nights)} · ${b.count} travellers · ${b.rooms} private rooms<p>Customer ID · ${esc(b.customerId)}</p>${attachment}</div>`,
       );
       return;
     }
-    const fields =
-      dateSelect(
-        { ...b.p, dates: db.packages.find((p) => p.id === b.p.id)?.dates },
-        "",
-        b.date,
-      ) +
-      '<div class="two">' +
-      f("count", "Travellers", "number", b.count, "required min=1 max=999") +
-      f("rooms", "Private rooms", "number", b.rooms, "required min=0") +
-      "</div><p>Confirmation follows the recorded deposit and the departure capacity automatically.</p>" +
-      f("internal", "Internal notes", "text", b.internal, "") +
-      "<details><summary>Amendment history</summary>" +
-      b.history.map((h) => "<p>" + esc(JSON.stringify(h)) + "</p>").join("") +
-      "</details>";
-    edit(
-      ref,
-      fields,
-      (d) =>
-        finish((x) =>
-          amend(
-            x,
-            x.bookings.find((y) => y.ref === ref),
-            d,
-          ),
-        ),
-      "Save booking",
-      info,
-    );
-    dialog.dataset.ref = ref;
   }
-  const packages = () => db.packages.map((p) => p.name);
-  if (testing) {
+  {
     function navigate() {
       const selected = [...document.querySelectorAll("nav a")].find(
         (a) => new URL(a.href).pathname === location.pathname,
@@ -644,7 +601,6 @@ function start() {
     const [op, key, source] = a.split(":"),
       b = db.bookings.find((x) => x.ref === key);
     if (
-      testing &&
       (loading || connectionError) &&
       !["reload", "view", "record", "history", "unseen"].includes(op)
     )
@@ -657,12 +613,12 @@ function start() {
         return;
       }
       if (["view", "record"].includes(op) && b) markRead(b);
-      if (testing && op === "reload") {
+      if (op === "reload") {
         await connect();
         return;
       }
       if (op === "history" || op === "Receipt") {
-        if (testing && !connectionError && !loading) {
+        if (!connectionError && !loading) {
           await syncEntry(b);
           render();
         }
@@ -671,8 +627,7 @@ function start() {
         history(fresh, op === "Receipt");
         return;
       }
-      if (testing && ["manage", "dep", "package", "reset"].includes(op)) return;
-      if (testing && op === "lead") {
+      if (op === "lead") {
         const r = db.requests.find((x) => x.ref === key);
         drawer(
           key,
@@ -709,45 +664,12 @@ function start() {
               db.packages.find((p) => p.name === d.trip),
               2,
               "",
-              testing
-                ? async () => {
-                    try {
-                      await bootstrap();
-                      render();
-                    } catch {
-                      alert(
-                        "Booking saved. Start the sniffer test listener and select Refresh data.",
-                      );
-                    }
-                  }
-                : render,
+              connect,
             ),
           "Continue",
         );
       if (op === "record") customerRecord(key);
       if (op === "pick") choose(key);
-      if (op === "manage")
-        drawer(
-          "Manage packages",
-          '<div class="scroll">' +
-            btn("Add package", "package", "blue") +
-            db.packages
-              .map(
-                (p) =>
-                  '<div class="pickrow"><span>' +
-                  esc(p.name) +
-                  "<sub>" +
-                  money(p.price) +
-                  " · " +
-                  (p.published ? "Published" : "Hidden") +
-                  "</sub></span>" +
-                  btn("Edit", "package:" + p.id) +
-                  btn("Dates", "dep:" + p.id) +
-                  "</div>",
-              )
-              .join("") +
-            "</div>",
-        );
       if (op === "pay") {
         const id = crypto.randomUUID();
         edit(
@@ -784,17 +706,11 @@ function start() {
                   ? ["EFT", "Cash", "Card", "Refund"]
                   : ["EFT", "Cash", "Card"],
             ) +
-            f("notes", "Notes", "text", "", ""),
+            f("notes", "Notes", "text", "", "maxlength=600"),
           async (d) => {
-            if (testing) await syncEntry(b, d, id);
-            else
-              update((x) =>
-                transaction(
-                  x,
-                  x.bookings.find((y) => y.ref === key),
-                  d,
-                ),
-              );
+            const cents=Math.round(Number(d.amount)*100);
+            if (cents > (d.method==="Refund" ? paid(b) : due(b))) throw Error("Check the amount against the available balance.");
+            await syncEntry(b,d,id);
             render();
             if (route === "bookings" || !route) view(key);
             else history(db.bookings.find((x) => x.ref === key));
@@ -805,54 +721,13 @@ function start() {
       }
       if (["slip", "mailSlip", "waSlip"].includes(op))
         openReceipt(key, decodeURIComponent(source), render, op);
-      if (["Invoice", "Statement"].includes(op)) prepare(key, op, render);
+      if (["Invoice", "Statement"].includes(op)) {
+        await syncEntry(b);
+        render();
+        prepare(key, op, render);
+      }
       if (op === "doc") showDocument(db.documents.find((d) => d.no === key));
       if (op === "print") window.print();
-      if (
-        op === "reset" &&
-        confirm(
-          "Delete all locally saved records and restore the starting list?",
-        )
-      ) {
-        localStorage.removeItem(seenKey);
-        for (const k of Object.keys(seen)) delete seen[k];
-        reset();
-        render();
-      }
-      if (op === "lead") {
-        const r = db.requests.find((x) => x.ref === key);
-        edit(
-          key,
-          f(
-            "status",
-            "Progress",
-            ["Pending", "Contacted", "Quoted", "Closed"],
-            r.status,
-          ) + f("internal", "Internal notes", "text", r.internal, ""),
-          (d) =>
-            finish((x) =>
-              Object.assign(
-                x.requests.find((y) => y.ref === key),
-                d,
-              ),
-            ),
-          "Save",
-          contact(r) +
-            Object.entries(r)
-              .filter(
-                ([k]) =>
-                  ![
-                    "submission",
-                    "internal",
-                    "status",
-                    "rooms",
-                    "consent",
-                  ].includes(k),
-              )
-              .map(([k, v]) => `<p>${k} · ${esc(v)}</p>`)
-              .join(""),
-        );
-      }
       if (op === "group") {
         const rows = filtered(key);
         drawer(
@@ -861,137 +736,6 @@ function start() {
         );
       }
       if (op === "csv") manifest(filtered(key));
-      if (op === "dep") {
-        const [id, date] = (key || "").split("|"),
-          dep = db.departures.find((x) => x.id === id && x.date === date);
-        edit(
-          "Set departure",
-          f(
-            "trip",
-            "Package",
-            packages(),
-            db.packages.find((p) => p.id === id)?.name,
-          ) +
-            f("date", "Departure", "date", date) +
-            f("capacity", "Seats", "number", dep?.capacity, "required min=1") +
-            "<p>Only add dates confirmed by the operator. New dates appear in the customer catalogue on this browser.</p>",
-          (d) =>
-            finish((x) => {
-              const p = x.packages.find((p) => p.name === d.trip);
-              if (
-                !d.date.startsWith(p.year + "-") ||
-                +d.capacity < seats(x, p.id, d.date)
-              )
-                throw Error(
-                  "Check the package year and confirmed passenger count.",
-                );
-              const old = x.departures.find(
-                (y) => y.id === p.id && y.date === d.date,
-              );
-              if (old) old.capacity = +d.capacity;
-              else
-                x.departures.push({
-                  id: p.id,
-                  date: d.date,
-                  capacity: +d.capacity,
-                });
-            }),
-        );
-      }
-      if (op === "package") {
-        const p = db.packages.find((p) => p.id === key) || {
-          year: 2027,
-          country: "Mozambique",
-          threshold: 10,
-          discount: 5,
-          supplement: 75000,
-        };
-        const cash = ["price", "deposit", "supplement"];
-        edit(
-          "Package details",
-          [
-            "name",
-            "country",
-            "description",
-            "image",
-            "price",
-            "deposit",
-            "year",
-            "nights",
-            "transport",
-            "includes",
-            "excludes",
-            "threshold",
-            "discount",
-            "supplement",
-            "published",
-          ]
-            .map((k) => {
-              const num = ["year", "nights", "threshold", "discount"].includes(
-                  k,
-                ),
-                rand = cash.includes(k);
-              return f(
-                k,
-                {
-                  name: "Package name",
-                  image: "Local photograph",
-                  price: "Rate per person (R)",
-                  deposit: "Deposit per guest (R)",
-                  threshold: "Group size threshold",
-                  discount: "Discount (%)",
-                  supplement: "Private room per night (R)",
-                }[k] || k,
-                k === "image"
-                  ? Object.keys(photos)
-                  : k === "published"
-                    ? ["Hidden", "Published"]
-                    : num || rand
-                      ? "number"
-                      : "text",
-                rand
-                  ? p[k] / 100 || ""
-                  : k === "published"
-                    ? p.published
-                      ? "Published"
-                      : "Hidden"
-                    : p[k],
-                num || rand
-                  ? "required min=" +
-                      (k === "year"
-                        ? 2026
-                        : k === "discount" || k === "supplement"
-                          ? 0
-                          : 1) +
-                      (rand
-                        ? " step=0.01 max=1000000"
-                        : k === "discount"
-                          ? " max=99"
-                          : k === "year"
-                            ? " max=2099"
-                            : " max=999")
-                  : "required",
-              );
-            })
-            .join(""),
-          (d) =>
-            finish((x) => {
-              if (x.packages.some((y) => y.name === d.name && y.id !== key))
-                throw Error("Name already used.");
-              cash.forEach((k) => (d[k] = Math.round(+d[k] * 100)));
-              for (const k of ["year", "nights", "threshold", "discount"])
-                d[k] = +d[k];
-              if (d.deposit < 50000 || d.deposit > 100000)
-                throw Error("Enter a deposit between R500 and R1,000.");
-              if (d.deposit > d.price * (1 - d.discount / 100))
-                throw Error("Deposit exceeds discounted price.");
-              d.published = d.published === "Published";
-              const old = x.packages.find((y) => y.id === key);
-              if (old) Object.assign(old, d);
-              else x.packages.push({ ...d, id: crypto.randomUUID() });
-            }),
-        );
-      }
     } catch (ex) {
       alert(ex.message);
     } finally {
@@ -1004,8 +748,6 @@ function start() {
       Object.assign(seen, JSON.parse(e.newValue || "{}"));
       render();
     }
-    if (e.key === "adt:desk:v1" && !testing) render();
   });
-  if (testing) connect();
-  else render();
+  connect();
 }
