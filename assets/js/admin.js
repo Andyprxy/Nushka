@@ -29,7 +29,7 @@ import {
 } from "./ui.js";
 import { paid, due, paymentStatus } from "./pricing.js";
 import { booking } from "./booking.js";
-import { prepare, showDocument } from "./documents.js";
+import { prepare, showDocument, openReceipt } from "./documents.js";
 import { summary, manifest, progress } from "./reports.js";
 if (requireStaff()) start();
 function start() {
@@ -115,7 +115,7 @@ function start() {
       month: "short",
       year: "numeric",
     });
-  function ledger(b) {
+  function ledger(b, selecting = false) {
     let balance = b.total;
     return (
       b.transactions
@@ -132,19 +132,19 @@ function start() {
           return `<div class="ledger-entry"><div class="row"><strong>${t.by ? (t.amount < 0 ? "Refund" : "Payment") : "Previous entry · excluded"}</strong><b class="${t.amount < 0 ? "refund" : ""}">${t.amount < 0 ? "−" : "+"}${money(Math.abs(t.amount))}</b></div>
       <div>${shortDate(t.date)} · ${esc(t.method)} · ${esc(t.reference)}</div>
       ${t.notes ? "<p>" + esc(t.notes) + "</p>" : ""}<sub>Recorded by ${esc(t.operator || t.by || "Travel desk")} · ${timestamp}</sub>
-      <strong>Balance after entry · ${money(t.balanceAfter ?? balance)}</strong></div>`;
+      <strong>Balance after entry · ${money(t.balanceAfter ?? balance)}</strong>
+ ${t.by && t.amount > 0 ? `<div class="sendrow">${btn(i("document") + " Open receipt", "slip:" + b.ref + ":" + encodeURIComponent(t.reference), "slip")}${selecting ? "" : btn("Email", "mailSlip:" + b.ref + ":" + encodeURIComponent(t.reference), "mailSlip") + btn("WhatsApp", "waSlip:" + b.ref + ":" + encodeURIComponent(t.reference), "waSlip")}</div>` : ""}</div>`;
         })
         .reverse()
         .join("") || "<p>No payments recorded.</p>"
     );
   }
-  function history(b) {
+  function history(b, selecting = false) {
     drawer(
-      "Payment history",
+      selecting ? "Choose a payment" : "Payment history",
       `<div class="scroll"><h3>${esc(b.name)}</h3><b>${b.ref}</b><p>${esc(b.p.name)} · ${range(b.date, b.p.nights)}</p>
-    <div class="balance">${progress(b)}<p>Required deposit · ${money(b.deposit)} · ${displayStatus(b)}</p></div>
-    <div class="actions">${btn(due(b) ? "Record payment" : "Record refund", "pay:" + b.ref, "blue")}${paid(b) > 0 ? btn("Receipt", "Receipt:" + b.ref) : ""}${btn("Booking", "view:" + b.ref)}</div>
-    <h3>Latest first</h3>${ledger(b)}</div>`,
+    <div class="balance">${progress(b)}</div>
+    <h3>Latest first</h3>${ledger(b, selecting)}</div>`,
     );
   }
   function render() {
@@ -186,9 +186,9 @@ function start() {
     const tools = route
       ? `<div class="tools">${search}<select id="mode" aria-label="Filter records">${modes[route].map((s) => `<option ${oldMode === s ? "selected" : ""}>${s}</option>`).join("")}</select><span id="matches"></span></div>`
       : "";
-    main.innerHTML = `<div class="row heading"><div><small>Afrika Dzonga / Demo</small><h1>${route ? pages[route][0] : "Booking overview"}</h1></div><div class="actions">${controls[route]}</div></div>${!route ? summary(all) : ""}
+    main.innerHTML = `<div class="row heading"><div><small>Afrika Dzonga / Travel desk</small><h1>${route ? pages[route][0] : "Booking overview"}</h1></div><div class="actions">${controls[route]}</div></div>${!route ? summary(all) : ""}
     <div class="card list">${tools || '<div class="tools"><h3>Recent bookings</h3><a href="./admin/bookings/">View all bookings →</a></div>'}<div id="rows"></div></div><div id="below"></div>
-    <p class="foot">Demo · Changes stay on this browser · ${btn("Reset demo", "reset")}</p>`;
+    <p class="foot">Changes stay on this browser · ${btn("Reset records", "reset")}</p>`;
     const renderRows = () => {
       const term = ($("#search")?.value || "").trim().toLowerCase(),
         mode = $("#mode")?.value;
@@ -297,7 +297,7 @@ function start() {
                   (!customer(b)
                     ? `<sub>${paid(b) < b.deposit ? money(b.deposit - paid(b)) + " to secure deposit" : "Check departure capacity"}</sub>`
                     : ""),
-                `<div class="paylinks">${due(b) ? btn("Record payment", "pay:" + b.ref) : btn("Receipt", "Receipt:" + b.ref)}${btn(i("clock") + " History", "history:" + b.ref, "history-link")}</div>`,
+                `<div class="paylinks">${due(b) ? btn("Record payment", "pay:" + b.ref) : btn("Record refund", "pay:" + b.ref)}${btn(i("clock") + " History", "history:" + b.ref, "history-link")}</div>`,
               ];
             }),
           );
@@ -388,7 +388,7 @@ function start() {
         (op !== "Statement" ||
           customer(b) ||
           b.transactions.some((t) => t.by)) &&
-        (op !== "Receipt" || paid(b) > 0),
+        (op !== "Receipt" || b.transactions.some((t) => t.by && t.amount > 0)),
     );
     drawer(
       op === "pay" ? "Record payment" : "Prepare " + op.toLowerCase(),
@@ -550,7 +550,13 @@ function start() {
       if (op === "pay")
         edit(
           due(b) ? "Record payment" : "Record refund",
-          f("reference", "Payment reference") +
+          f(
+            "reference",
+            "Payment reference",
+            "text",
+            "",
+            "required maxlength=80",
+          ) +
             f(
               "amount",
               "Amount in rand",
@@ -592,13 +598,17 @@ function start() {
           due(b) ? "Record payment" : "Record refund",
           `<h3>${esc(b.name)}</h3><b>${b.ref}</b><p>${esc(b.p.name)} · ${range(b.date, b.p.nights)}</p>${progress(b)}<p>Required deposit · ${money(b.deposit)}<br>${paid(b) < b.deposit ? money(b.deposit - paid(b)) + " more confirms this booking." : "A refund below the deposit returns this booking to Pending."}</p>`,
         );
-      if (["Invoice", "Receipt", "Statement"].includes(op))
-        prepare(key, op, render);
+      if (op === "Receipt") history(b, true);
+      if (["slip", "mailSlip", "waSlip"].includes(op))
+        openReceipt(key, decodeURIComponent(source), render, op);
+      if (["Invoice", "Statement"].includes(op)) prepare(key, op, render);
       if (op === "doc") showDocument(db.documents.find((d) => d.no === key));
       if (op === "print") window.print();
       if (
         op === "reset" &&
-        confirm("Remove local demo records and restore examples?")
+        confirm(
+          "Delete all locally saved records and restore the starting list?",
+        )
       ) {
         reset();
         render();

@@ -57,7 +57,7 @@ document.body.insertAdjacentHTML(
 );
 document.body.insertAdjacentHTML(
   "beforeend",
-  `<footer><div class="wrap grid"><div>${logo}<p>${co.name}</p>${demo ? '<a href="./admin/">Demo · Staff portal →</a>' : ""}</div><div>${links(nav)}</div><div>${links({ experiences: "Experiences", gallery: "Gallery", faq: "FAQs", privacy: "Privacy", terms: "Terms" })}${contact}</div></div><div class="wrap">${socials}</div></footer>`,
+  `<footer><div class="wrap grid"><div>${logo}<p>${co.name}</p>${demo ? '<a href="./admin/">Staff portal →</a>' : ""}</div><div>${links(nav)}</div><div>${links({ experiences: "Experiences", gallery: "Gallery", faq: "FAQs", privacy: "Privacy", terms: "Terms" })}${contact}</div></div><div class="wrap">${socials}</div></footer>`,
 );
 const menu = $("#menu");
 menu.onclick = () => {
@@ -113,8 +113,8 @@ const months = [
 ];
 const month = months.includes(q.get("month")) ? q.get("month") : months[0];
 const discover = `<form class="discover wrap" action="./packages/">${i("pin")}${f("destination", "Destination", locations, dest)}${i("date")}${f("month", "Departure month", months, month)}${i("users")}${f("count", "Travellers", "number", guests, "min=1 max=999 required")}<button class="blue">${i("search")} Search trips</button></form>`;
-const ocean = `<picture><source media="(max-width:650px)" srcset="./assets/images/ocean-mobile.webp"><img src="./assets/images/ocean.webp" srcset="./assets/images/ocean-md.webp 1200w, ./assets/images/ocean.webp 1942w" sizes="100vw" fetchpriority="high" alt="Illustration of a dhow sailing along the Mozambique coast"></picture>`;
-const hero = `<div class="hero"><div id="scenery">${ocean}</div><div class="wrap intro"><small>Mozambique · 2027 departures</small><h1>Escape to<br><em>Mozambique.</em></h1><p>From Maputo’s markets to the shores of Ponta D’Ouro. Choose a two or three-night getaway with return road transport and breakfast.</p><div class="actions"><a class="primary" href="./packages/">Explore packages ${i("arrow")}</a><a class="glass" href="./custom-travel/">Plan a Custom Trip</a></div></div><div class="slider wrap"><span id="caption">${i("pin")} Mozambique · Coastal illustration</span><button aria-label="Previous destination" class="circle" data-act="prev">${i("back")}</button><button aria-label="Next destination" class="circle" data-act="next">${i("next")}</button></div></div>${discover}`;
+const ocean = `<picture><source media="(max-width:650px)" srcset="./assets/images/ocean-mobile.webp"><img src="./assets/images/ocean.webp" srcset="./assets/images/ocean-md.webp 1200w, ./assets/images/ocean.webp 1942w" sizes="100vw" fetchpriority="high" alt="A dhow sailing along the Mozambique coast"></picture>`;
+const hero = `<div class="hero"><div id="scenery">${ocean}</div><div class="wrap intro"><small>Mozambique · 2027 departures</small><h1>Escape to<br><em>Mozambique.</em></h1><p>From Maputo’s markets to the shores of Ponta D’Ouro. Choose a two or three-night getaway with return road transport and breakfast.</p><div class="actions"><a class="primary" href="./packages/">Explore packages ${i("arrow")}</a><a class="glass" href="./custom-travel/">Plan a Custom Trip</a></div></div><div class="slider wrap"><span id="caption">${i("pin")} Mozambique · Indian Ocean</span><button aria-label="Previous destination" class="circle" data-act="prev">${i("back")}</button><button aria-label="Next destination" class="circle" data-act="next">${i("next")}</button></div></div>${discover}`;
 const routeFor = (p) =>
   [
     "maputo-ponta",
@@ -272,10 +272,10 @@ const pages = {
   faq,
   gallery: grid(Object.keys(photos).map((k) => pic(k))),
   privacy:
-    "<p>We request contact and travel details to prepare your quotation and manage your trip. Avoid identity documents, banking and health information. Contact us for access, corrections or deletion. In demo mode, details remain on this browser until reset through the staff portal. Use fictional information only.</p>" +
+    "<p>We request contact and travel details to prepare your quotation and manage your trip. Avoid identity documents, banking and health information. Contact us for access, corrections or deletion. Submitted details remain on this browser until reset through the staff portal. Contact us directly to arrange travel.</p>" +
     help,
   terms:
-    "<p>Requests are subject to a written quotation, availability and payment of the deposit. Sharing assumptions, inclusions, private rooms, payment dates and cancellation terms must be agreed before payment. Demo submissions create no reservation or obligation.</p>" +
+    "<p>Requests are subject to a written quotation, availability and payment of the deposit. Sharing assumptions, inclusions, private rooms, payment dates and cancellation terms must be agreed before payment. Online submissions create no reservation or obligation.</p>" +
     faq,
 };
 if (!main.hasAttribute("role"))
@@ -352,7 +352,7 @@ main.onclick = (e) => {
   if (["prev", "next"].includes(action)) {
     slide = (slide + (action === "next" ? 1 : 2)) % 3;
     const [img, label] = [
-      ["ocean", "Mozambique · Coastal illustration"],
+      ["ocean", "Mozambique · Indian Ocean"],
       ["bilene", "Bilene, Mozambique"],
       ["coast", "Inhaca, Mozambique"],
     ][slide];

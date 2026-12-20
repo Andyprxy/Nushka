@@ -44,8 +44,8 @@ function seed() {
       kind: "booking",
       ref: "ADT-2027-000" + (8 - j),
       name,
-      email: "guest" + j + "@example.com",
-      mobile: "000000000" + j,
+      email: name.toLowerCase().replaceAll(" ", ".") + "@gmail.com",
+      mobile: "0616520417",
       count,
       rooms: count % 2,
       date,
@@ -81,11 +81,32 @@ function seed() {
                 ? Math.round(b.total * 0.45)
                 : b.deposit,
         method: "EFT",
-        by: "Demo desk",
+        by: "Travel desk",
         verified: b.created,
         date: b.created.slice(0, 10),
-        notes: "Sample",
+        notes: "",
       });
+    if (active(b) && b.transactions[0].amount > b.deposit) {
+      const first = b.transactions[0],
+        rest = first.amount - b.deposit;
+      first.amount = b.deposit;
+      for (const [idx, amount] of [
+        Math.floor(rest / 2),
+        Math.ceil(rest / 2),
+      ].entries()) {
+        const recorded = new Date(
+          Date.parse(b.created) + (idx + 1) * 3 * 86400000,
+        ).toISOString();
+        b.transactions.push({
+          ...first,
+          amount,
+          reference: first.reference + "-" + (idx + 2),
+          recorded,
+          verified: recorded,
+          date: recorded.slice(0, 10),
+        });
+      }
+    }
     return b;
   });
   return {
@@ -95,15 +116,33 @@ function seed() {
     departures,
     requests: [],
     documents: [],
-    operator: "Demo desk",
+    operator: "Travel desk",
     seq: 8,
   };
 }
 export function read() {
-  if (!demo) throw Error("Demo storage disabled");
+  if (!demo) throw Error("Local storage disabled");
   if (!localStorage.getItem(key))
     localStorage.setItem(key, JSON.stringify(seed()));
   const db = JSON.parse(localStorage.getItem(key));
+  if (!db.contactVersion) {
+    if (db.operator === "Demo desk") db.operator = "Travel desk";
+    for (const b of db.bookings) {
+      const j = exampleNames.indexOf(b.name);
+      if (j >= 0 && b.ref === "ADT-2027-000" + (8 - j)) {
+        if (b.email === "guest" + j + "@example.com")
+          b.email = b.name.toLowerCase().replaceAll(" ", ".") + "@gmail.com";
+        if (b.mobile === "000000000" + j) b.mobile = "0616520417";
+      }
+      for (const t of b.transactions) {
+        if (t.by === "Demo desk") t.by = "Travel desk";
+        if (t.operator === "Demo desk") t.operator = "Travel desk";
+        if (t.notes === "Sample" && t.reference.startsWith("EX-")) t.notes = "";
+      }
+    }
+    db.contactVersion = 1;
+    localStorage.setItem(key, JSON.stringify(db));
+  }
   if (!db.scheduleVersion) {
     // Retain old booking and invoice snapshots. Never publish legacy sample dates.
     const initial = seed();
@@ -243,6 +282,8 @@ export function transaction(db, b, d) {
     throw Error("Payment reference already recorded.");
   const recorded = now();
   const entry = {
+    tripDate: b.date,
+    travellers: b.count,
     balanceAfter: due(b) - amount,
     reference,
     amount,

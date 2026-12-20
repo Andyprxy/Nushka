@@ -1,3 +1,4 @@
+import { delivery, receiptData, receiptPaper } from "./receipt.js";
 import {
   $,
   esc,
@@ -57,10 +58,21 @@ function paper(doc) {
     const entries = payments
       .sort((x, y) => x.date.localeCompare(y.date))
       .map((t) => {
+        const before = b.total - balance;
+        const kind =
+          t.amount < 0
+            ? "Refund"
+            : before >= b.deposit
+              ? "Instalment"
+              : before + t.amount < b.deposit
+                ? "Part deposit"
+                : before + t.amount === b.deposit
+                  ? "Deposit"
+                  : "Deposit + instalment";
         balance -= t.amount;
         if (t.amount > 0) received += t.amount;
         else refunds -= t.amount;
-        return `<div class="entry"><span>${date(t.date)}</span><span>${esc(t.reference)}<small>${esc(t.method)}</small></span><span>${t.amount > 0 ? money(t.amount) : "—"}</span><span>${t.amount < 0 ? money(-t.amount) : "—"}</span><span>${money(balance)}</span></div>`;
+        return `<div class="entry"><span>${date(t.date)}</span><span>${esc(t.reference)}<small>${kind} · ${esc(t.method)}</small></span><span>${t.amount > 0 ? money(t.amount) : "—"}</span><span>${t.amount < 0 ? money(-t.amount) : "—"}</span><span>${money(balance)}</span></div>`;
       })
       .join("");
     return `<section class="sheet statement">
@@ -74,7 +86,7 @@ function paper(doc) {
  ${line("Payments received", received)}${line("Refunds", refunds)}${line("Net paid", received - refunds, "boldline")}${line(balance ? "Balance due" : "Paid in full", balance, "amount")}</div>
  <p>Balances use the current booking total, including any discounts and private room charges. The required deposit of ${money(b.deposit)} is part of this total.</p>
  <div class="multiline">${esc(notes)}</div></div>
- <div class="bottomline">Afrika Dzonga Travel & Tours · Demonstration only · Do not pay</div></section>`;
+ <div class="bottomline">Afrika Dzonga Travel & Tours · info@afrikadzongatravel.co.za</div></section>`;
   }
   const heading = invoice ? "Billed to" : "Received from";
   return `<section class="sheet">
@@ -86,14 +98,14 @@ function paper(doc) {
  ${b.extra ? line("Private rooms · " + b.rooms + " × " + b.p.nights + " nights", b.extra) : ""}
  <div class="totals">
  ${line("Booking total", b.total, "boldline")}
- ${line("Required deposit", b.deposit)}
+ ${invoice ? line("Required deposit", b.deposit) : ""}
  ${line("Payments less refunds", paid(b))}
  ${line("Outstanding balance", due(b))}
  ${line(invoice ? "Amount due now" : "Payment received", amount ?? (invoice ? due(b) : paid(b)), "amount")}
  </div>
  ${tx ? `<div class="receiptline">${date(tx.date)} · ${esc(tx.method)} · ${esc(tx.reference)} · ${money(tx.amount)} recorded</div>` : ""}
  <div class="billinfo paperfoot"><div><small>${type} notes</small><div class="multiline">${esc(notes || (invoice ? "Please use the booking reference for all payments." : "Thank you for your payment."))}</div></div><div><small>Payment information</small>Confirm banking details with the travel desk. Send proof via WhatsApp to 079 913 8831 with your booking reference.</div></div>
- <div class="bottomline">Afrika Dzonga Travel & Tours · Demonstration only · Do not pay</div>
+ <div class="bottomline">Afrika Dzonga Travel & Tours · info@afrikadzongatravel.co.za</div>
  </section>`;
 }
 let observer;
@@ -116,7 +128,71 @@ function mount(title, editor, actions) {
     once: true,
   });
 }
-export function showDocument(doc) {
+export function openReceipt(ref, reference, render, channel) {
+  const doc = update((db) => {
+    const b = db.bookings.find((x) => x.ref === ref);
+    const t = b?.transactions.find(
+      (x) => x.by && x.amount > 0 && x.reference === reference,
+    );
+    if (!t) throw Error("Payment unavailable. Refresh the history.");
+    const existing = db.documents.find(
+      (d) =>
+        d.type === "Receipt" && d.b.ref === ref && d.reference === reference,
+    );
+    if (existing) return existing;
+    const record = {
+      type: "Receipt",
+      no: number(db, "Receipt"),
+      at: today(),
+      b: {
+        ref,
+        name: b.name,
+        email: b.email,
+        mobile: b.mobile,
+        date: t.tripDate ?? b.date,
+        count: t.travellers ?? b.count,
+        total: b.total,
+        p: { name: b.p.name, nights: b.p.nights },
+        transactions: [
+          {
+            reference,
+            amount: t.amount,
+            method: t.method,
+            by: t.by,
+            date: t.date,
+            balanceAfter: t.balanceAfter,
+          },
+        ],
+      },
+      netAtPayment: paid({
+        transactions: b.transactions.slice(0, b.transactions.indexOf(t) + 1),
+      }),
+      amount: t.amount,
+      reference,
+    };
+    db.documents.unshift(record);
+    return record;
+  });
+  render();
+  showDocument(doc, channel);
+}
+export function showDocument(doc, channel) {
+  if (doc.type === "Receipt") {
+    const r = receiptData(doc, date);
+    if (r) {
+      mount(
+        "Receipt · " + r.no,
+        '<div id="editor" class="delivery"></div>',
+        btn("Download PDF", "downloadSlip", "secondary") +
+          btn("Print / Save PDF", "print", "blue"),
+      );
+      $("#paper").innerHTML = receiptPaper(r);
+      fit();
+      delivery(r, channel);
+      return;
+    }
+  }
+
   mount(
     doc.type + " · " + doc.no,
     "",
@@ -128,10 +204,6 @@ export function showDocument(doc) {
 export function prepare(ref, type, render) {
   const db = read(),
     b = db.bookings.find((x) => x.ref === ref);
-  const invoice = type === "Invoice",
-    recorded = b.transactions.filter((t) => t.by && t.amount > 0).reverse();
-  if (type === "Receipt" && (!paid(b) || !recorded.length))
-    throw Error("Record a payment before issuing a receipt.");
   const no = number(db, type),
     at = today();
   const statement = type === "Statement";
@@ -145,16 +217,12 @@ export function prepare(ref, type, render) {
  ${f("email", "Recipient email", "email", b.email, "required maxlength=160")}
  ${f("mobile", "Contact number", "tel", b.mobile, "required maxlength=22")}
  ${f("description", "Service description", "text", b.p.name, "required maxlength=130")}
- ${
-   invoice
-     ? `<div class="row">Balance <strong>${money(due(b))}</strong></div>
+ <div class="row">Balance <strong>${money(due(b))}</strong></div>
  ${f("amount", "Amount due now (ZAR)", "number", (due(b) / 100).toFixed(2), "required step=0.01 min=" + (due(b) ? "0.01" : "0") + " max=" + due(b) / 100)}
  <div class="actions">${paid(b) < b.deposit ? btn("Remaining deposit", "deposit", "textbutton") : ""}${btn("Full balance", "full", "textbutton")}</div>
- ${f("deadline", "Payment due date", "date", "", "")}`
-     : `<label>Recorded transaction<select name="reference">${recorded.map((t) => `<option value="${esc(t.reference)}">${esc(t.reference)} · ${money(t.amount)} · ${date(t.date)}</option>`).join("")}</select></label>`
- }
- <label>${type} notes<textarea rows="4" name="notes" maxlength="320" placeholder="Terms or a note for the customer"></textarea></label>
- <p>${invoice ? "The amount requested can be an instalment. Issuing an invoice does not change the booking balance." : "Receipts use recorded transactions only."}</p>
+ ${f("deadline", "Payment due date", "date", "", "")}
+  <label>${type} notes<textarea rows="4" name="notes" maxlength="320" placeholder="Terms or a note for the customer"></textarea></label>
+ <p>The amount requested can be an instalment. Issuing an invoice does not change the booking balance.</p>
  <div role="alert"></div></form>`;
   mount(
     "Prepare " + type.toLowerCase() + " · " + no,
@@ -171,11 +239,7 @@ export function prepare(ref, type, render) {
       no,
       at,
       b,
-      amount: statement
-        ? due(b)
-        : invoice
-          ? Math.round(Number(data.amount) * 100)
-          : recorded.find((t) => t.reference === data.reference).amount,
+      amount: statement ? due(b) : Math.round(Number(data.amount) * 100),
     };
   };
   const preview = () => {
