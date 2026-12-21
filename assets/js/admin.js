@@ -1,4 +1,4 @@
-import {renderTravellers} from "./travellers.js?v=28";
+import {renderTravellers} from "./travellers.js?v=29";
 import { mode } from "./config.js?v=release27";
 import { bootstrap, syncEntry, read, active, customer } from "./store.js?v=release27";
 import { upcoming, range } from "./schedule.js?v=release27";
@@ -22,7 +22,7 @@ import {
 import { paid, due, paymentStatus } from "./pricing.js?v=release27";
 import { booking } from "./booking.js?v=28";
 import { prepare, showDocument, openReceipt } from "./documents.js?v=release27";
-import { summary, manifest, progress } from "./reports.js?v=28";
+import { summary, manifest, progress } from "./reports.js?v=29";
 start();
 function start() {
   const pages = {

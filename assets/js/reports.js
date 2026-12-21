@@ -15,41 +15,44 @@ export function summary(all) {
     value = sum(all, (b) => b.total),
     received = sum(all, paid),
     ratio = pct(received, value);
-  const partial = pending.filter((b) => paid(b) > 0).length;
+  const party = rows => {
+    const n = sum(rows, b => b.count);
+    return n + (n === 1 ? " traveller" : " travellers");
+  };
   const outstanding = confirmed.filter((b) => due(b) > 0);
   const cards = [
     [
       "Total bookings",
       all.length,
-      sum(all, (b) => b.count) + " travellers",
+      party(all),
       "bookings/?status=All+bookings",
       "bag",
     ],
     [
-      "Pending",
+      "Pending bookings",
       pending.length,
-      partial + " part-paid deposits",
+      party(pending),
       "bookings/?status=Pending",
       "clock",
     ],
     [
-      "Confirmed",
+      "Confirmed bookings",
       confirmed.length,
-      sum(confirmed, (b) => b.count) + " confirmed guests",
+      party(confirmed),
       "bookings/?status=Confirmed",
       "tick",
     ],
     [
       "Confirmed balance",
       money(sum(confirmed, due)),
-      outstanding.length + " confirmed trips owing",
+      outstanding.length + " bookings with a balance",
       "customers/?status=Outstanding",
       "wallet",
     ],
   ];
   return `<div class="metrics">${cards.map(([label, n, caption, url, icon]) => `<a href="./admin/${url}">${i(icon)}${label}<strong>${n}</strong><span>${caption}</span></a>`).join("")}</div>
  <div id="travellers" class="analytics"></div>
- <div class="card financial"><strong>Payment progress · ${ratio}% collected</strong><a href="./admin/payments/">Net payments <b>${money(received)}</b></a><a href="./admin/payments/?status=Outstanding">Outstanding <b>${money(value-received)}</b></a></div>
+ <div class="card financial"><strong>All bookings · ${ratio}% collected</strong><a href="./admin/payments/">Net payments <b>${money(received)}</b></a><a href="./admin/payments/?status=Outstanding">Outstanding <b>${money(value-received)}</b></a></div>
  <div class="alerts"><a href="./admin/bookings/?status=Pending">${i("clock")} ${pending.length} awaiting deposit ${i("next")}</a><a href="./admin/customers/?status=Fully+paid">${i("tick")} ${confirmed.filter((b) => !due(b)).length} fully paid ${i("next")}</a><a href="./admin/customers/?status=Outstanding">${i("wallet")} ${outstanding.length} paying in instalments ${i("next")}</a></div>`;
 }
 export function manifest(rows) {

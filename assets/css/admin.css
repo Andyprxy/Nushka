@@ -1475,3 +1475,37 @@ button:disabled {
 @media(max-width:980px){#travellers{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){#travellers .card,.financial{padding:14px}.insightHead>div,.financial a{width:100%}.financial a{display:flex;justify-content:space-between}.insightHead select{font-size:12px;flex:1;min-width:0}.rankTrip{gap:9px}.tripHalo{width:48px;height:48px}}
 .timeline .chartInfo{margin-bottom:34px}.rankList{display:grid;align-content:center;flex:1}.rankings{display:flex;flex-direction:column}.rankTrip{padding:13px 0}.tripHalo{width:58px;height:58px}
+
+/* Filters apply to both the trend and destination breakdown. */
+#travellers {row-gap:14px}
+#travellers .insightHead {grid-column:1/-1;gap:12px;margin-top:3px}
+#travellers .scope select {background:#fff;border-color:#d9e2ef;padding-inline:12px;cursor:pointer;height:38px}
+#travellers .metricChoice {background:#e6edf7;border-radius:12px;padding:4px;gap:2px}
+.metricChoice button {background:transparent;border:0;border-radius:9px;color:#526a89;font-size:14px;font-weight:700;padding:8px 20px;min-height:34px;transition:background .18s}
+.metricChoice button[aria-pressed=true] {background:#fff;box-shadow:0 2px 6px #163a6615;color:#064bb3}
+.metricChoice button:hover {color:#0249af}
+.activityTop {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px}
+.activityTop span {color:#61738e;font-size:12px}
+#travellers .chartInfo {color:#536985;margin:8px 0 57px}
+.chartInfo strong {color:#144eab}
+#travellers .travelPlot output {width:146px;line-height:1.35;font-size:12px;box-shadow:0 4px 19px #10387514}
+.travelPlot output span {display:block;color:#435b78}
+#travellers .rankList {justify-items:stretch;align-content:start;margin-top:6px}
+#travellers .rankTrip {padding:16px 0;gap:14px}
+#travellers .rankTrip b {color:#193c72;font-size:16px}
+#travellers .rankTrip span {margin-top:6px}
+#travellers .rankings p {margin-top:8px}
+#travellers .tripHalo {width:62px;height:62px;padding:5px}
+.metrics a {padding-right:44px}
+.metrics a span {display:block}
+@media(max-width:700px){
+  #travellers .metricChoice,#travellers .scope{width:100%}
+  .metricChoice button,.scope select {flex:1;min-width:0}
+  .metrics a {padding-right:12px}
+  #travellers .insightHead {gap:8px}
+  #travellers .rankTrip {gap:10px;padding:11px 0}
+  #travellers .tripHalo {width:50px;height:50px;padding:4px}
+  #travellers .rankTrip span {font-size:12px}
+  #travellers .rankTrip b {font-size:14px}
+  #travellers .chartInfo {font-size:12px}
+}
