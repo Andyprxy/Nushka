@@ -1,3 +1,4 @@
+import {renderTravellers} from "./travellers.js?v=28";
 import { mode } from "./config.js?v=release27";
 import { bootstrap, syncEntry, read, active, customer } from "./store.js?v=release27";
 import { upcoming, range } from "./schedule.js?v=release27";
@@ -19,9 +20,9 @@ import {
 
 } from "./ui.js?v=release27";
 import { paid, due, paymentStatus } from "./pricing.js?v=release27";
-import { booking } from "./booking.js?v=release27";
+import { booking } from "./booking.js?v=28";
 import { prepare, showDocument, openReceipt } from "./documents.js?v=release27";
-import { summary, manifest, progress } from "./reports.js?v=release27";
+import { summary, manifest, progress } from "./reports.js?v=28";
 start();
 function start() {
   const pages = {
@@ -282,6 +283,7 @@ function start() {
     main.innerHTML = `${notice}<div class="row heading"><div><small>Afrika Dzonga / Travel desk</small><h1>${route ? pages[route][0] : "Booking overview"}</h1></div><div class="actions">${controls[route]}</div></div>${!route ? summary(all) : ""}
     <div class="card list">${tools || '<div class="tools"><h3>Recent bookings</h3><a href="./admin/bookings/?status=All+bookings">View all bookings →</a></div>'}<div id="rows"></div></div><div id="below"></div>
     <p class="foot">Documents stay open until reload. Save a PDF for your records. · ${btn("Refresh data","reload")}</p>`;
+    renderTravellers(all);
     function populateDates() {
       const dates=[...new Set(all.filter(b=> !packageId || packageId===b.p.id).map(b=>b.date))].sort();
       if(!dates.includes(departure)) departure="";

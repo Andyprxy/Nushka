@@ -346,3 +346,13 @@ body:has(dialog[open]) {
 form[aria-busy] button.primary{opacity:.7;cursor:wait}
 form[aria-busy] button.primary:after{content:"";width:1em;height:1em;border:2px solid;border-right-color:transparent;border-radius:50%;animation:saving 1s linear infinite}
 @keyframes saving{to{transform:rotate(360deg)}}
+
+.booked {overflow-wrap:anywhere}
+.booked>h3{display:flex;gap:10px;align-items:center;font-size:25px;margin:24px 0 10px}
+.booked>h3 svg{background:#def8ef;border-radius:50%;color:#008361;padding:6px;stroke-width:2.4}
+.booked p{line-height:1.6;font-size:16px;margin:10px 0 20px}
+.bookingCode{background:#eff5ff;border:1px solid #d6e5fb;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:16px 18px;border-radius:16px;color:#365577;font-size:14px;margin-bottom:18px}
+.bookingCode strong{display:block;font-size:28px;color:#073b85;letter-spacing:.04em;user-select:all}
+#copyId{border-radius:10px;background:white;border:1px solid #cddff7;color:#094aa2;padding:10px 13px;font-size:14px}
+.booked .actions{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin:24px 0}
+.booked .actions a{font-size:14px;color:#057450;font-weight:700}

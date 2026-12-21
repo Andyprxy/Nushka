@@ -1,4 +1,4 @@
-import { dateSelect, upcoming } from "./schedule.js?v=release27";
+import { dateSelect, upcoming, range } from "./schedule.js?v=release27";
 import {
   field as f,
   drawer,
@@ -151,6 +151,31 @@ export function booking(kind, p, initial = 2, month = "", refresh) {
       throw err;
     }
     if (!dialog.open || !form.isConnected) return;
+    if (trip && !refresh) {
+      const name = data.name.trim().split(/\s+/)[0];
+      const chat = encodeURIComponent("Hello Afrika Dzonga, I have a question about booking " + result.ref);
+      drawer("Booking request received", `
+        <div class="scroll booked">
+          <div class="cover">${pic(p.image,true)}<div><small>${range(data.date,p.nights)} · ${+data.count} ${+data.count===1?"traveller":"travellers"}</small><h3>${esc(p.name)}</h3></div></div>
+          <h3>${i("tick")} Thank you, ${esc(name)}!</h3>
+          <p>We’ve received your booking request. Keep this ID handy when you contact our travel desk.</p>
+          <div class="bookingCode"><div>Your booking ID<strong>${esc(result.ref)}</strong></div><button type="button" id="copyId" aria-live="polite">Copy ID</button></div>
+          <p>Once we’ve checked availability and received your deposit, you’ll receive your booking confirmation by email at <b>${esc(data.email)}</b>.</p>
+          <div class="actions"><button type="button" class="blue" id="finishBooking">Done</button><a href="https://wa.me/${business.phone}?text=${chat}" target="_blank" rel="noopener">Chat on WhatsApp ${i("out")}</a></div>
+        </div>`);
+      $("#finishBooking").onclick = () => dialog.close();
+      $("#copyId").onclick = async function () {
+        try {
+          await navigator.clipboard.writeText(result.ref);
+          this.textContent = "Copied ✓";
+        } catch {
+          const selection = window.getSelection();
+          selection.selectAllChildren($(".bookingCode strong"));
+          this.textContent = "ID selected";
+        }
+      };
+      return;
+    }
     drawer(
       "Request received",
       `<div class="scroll"><h3>${esc(result.ref)}</h3><p>Our travel desk will review your request. Keep this reference for follow-up. Your trip is subject to confirmation.</p>${refresh ? btn("Refresh bookings", "done", "primary") : `<a class="blue" href="https://wa.me/${business.phone}?text=${encodeURIComponent("Hello Afrika Dzonga, please check my request " + result.ref)}" target="_blank" rel="noopener">Follow up on WhatsApp</a>` }</div>`,
