@@ -21,7 +21,7 @@ export async function request(path, body, ref) {
     if (Array.isArray(data) && data.length===1) data=data[0];
     if (!data || data.error || data.success===false) throw Error();
     if (!staff && (data.persisted !== true || data.submission!==body.submission ||
-          !/^ADT-\d{4}-\d+$/.test(data.ref))) throw Error();
+          !/^(?:AD [0-9]{4}|ADT-\d{4}-\d+)$/.test(data.ref))) throw Error();
     return data;
   } catch {
     if (!staff) throw Error("We couldn’t confirm your request. Retry here with the same details or check with us on WhatsApp before submitting again.");

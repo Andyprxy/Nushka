@@ -143,7 +143,7 @@ export function openReceipt(ref, reference, render, channel) {
     if (existing) return existing;
     const record = {
       type: "Receipt",
-      no: "REC-" + b.ref.slice(4) + "-" + (b.transactions.indexOf(t)+1),
+      no: "REC-" + b.ref.replace(/^ADT-/, "").replace(" ", "") + "-" + (b.transactions.indexOf(t)+1),
       at: today(),
       b: {
         ref,

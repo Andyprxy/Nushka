@@ -6,7 +6,7 @@ let cache;
 function valid(b) {
   if (
     !b ||
-    !/^ADT-\d{4}-\d+$/.test(b.ref) ||
+    !/^(?:AD [0-9]{4}|ADT-\d{4}-\d+)$/.test(b.ref) ||
     !b.customerId ||
     !/^\d{4}-\d{2}-\d{2}$/.test(b.date) ||
     !Number.isSafeInteger(b.deposit) || b.deposit<=0 ||
@@ -30,7 +30,7 @@ export async function bootstrap() {
   if (
     !Array.isArray(result.bookings) ||
     !Array.isArray(result.requests) ||
-    !result.requests.every((x) => /^ADT-\d{4}-\d+$/.test(x.ref))
+    !result.requests.every((x) => /^(?:AD [0-9]{4}|ADT-\d{4}-\d+)$/.test(x.ref))
   )
     throw Error("Unexpected sniffer response");
   cache = {
