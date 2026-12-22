@@ -1,3 +1,0 @@
-User-agent: *
-Allow: /
-Sitemap: https://andyprxy.github.io/Nushka/sitemap.xml
