@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://www.afrikadzongatravel.co.za/sitemap.xml
