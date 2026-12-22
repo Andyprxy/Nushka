@@ -16,6 +16,84 @@ import {
 import { price } from "./pricing.js?v=release27";
 import { business } from "./config.js?v=release27";
 import { send } from "./api.js?v=release27";
+// Public widget key only. The Worker verifies the token and authenticates to n8n.
+let scriptReady;
+function loadTurnstile() {
+  if (window.turnstile?.render) return Promise.resolve(window.turnstile);
+  if (!scriptReady) {
+    scriptReady = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      const failed = () => {
+        clearTimeout(timer);
+        script.remove();
+        scriptReady = undefined;
+        reject(Error("Verification could not load. Check your connection and reopen the form."));
+      };
+      const timer = setTimeout(failed, 15000);
+      script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      script.async = true;
+      script.onerror = failed;
+      script.onload = () => {
+        clearTimeout(timer);
+        if (window.turnstile?.render) resolve(window.turnstile);
+        else failed();
+      };
+      document.head.append(script);
+    });
+  }
+  return scriptReady;
+}
+function protectBooking(form) {
+  const slot = form.querySelector("[data-verification]");
+  const status = form.querySelector("[data-progress]");
+  let widget, api, token = "", closed = false;
+  function close() {
+    closed = true;
+    dialog.removeEventListener("close", close);
+    if (widget != null) api.remove(widget);
+    token = "";
+  }
+  dialog.addEventListener("close", close);
+  loadTurnstile().then((ts) => {
+    if (closed || !form.isConnected) return;
+    api = ts;
+    widget = ts.render(slot, {
+      sitekey: "0x4AAAAAAG8nMLUQlzLRT_b6",
+      action: "booking",
+      size: "flexible",
+      "response-field": false,
+      "refresh-expired": "auto",
+      callback(value) { token = value; status.textContent = ""; },
+      "expired-callback"() { token = ""; status.textContent = "Refreshing verification…"; },
+      "error-callback"() {
+        token = "";
+        status.textContent = "Verification failed. Check your connection or reopen the form.";
+        return true;
+      }
+    });
+  }).catch(() => {
+    status.textContent = "Verification unavailable. Check your connection and reopen the form.";
+  });
+  return {
+    take() {
+      if (!token) {
+        slot.scrollIntoView({block:"center"});
+        throw Error("Complete security verification before submitting.");
+      }
+      const value = token;
+      token = "";
+      return value;
+    },
+    retry() {
+      if (!closed && widget != null && form.isConnected) {
+        status.textContent = "Refreshing verification…";
+        api.reset(widget);
+      }
+    },
+    close
+  };
+}
+
 export function breakdown(p, count, rooms, q) {
   const line = (a, b) =>
     `<div class="row"><span>${a}</span><strong>${money(b)}</strong></div>`;
@@ -83,7 +161,8 @@ export function booking(kind, p, initial = 2, month = "", refresh) {
  <h3>Contact details</h3>${f("name", "Full name", "text", "", "required minlength=2 maxlength=100 autocomplete=name")}<div class="two">${f("mobile", "Mobile number", "tel", "", 'required pattern="[+]?[0-9 ]{8,18}" autocomplete=tel')}${f("email", "Email address", "email", "", "required autocomplete=email")}</div>
  ${f("notes", "Special requests (optional)", "text", "", "maxlength=600")}
  ${trip ? '<h3>Estimated price</h3><div id="bill"></div><p>Pay the balance in monthly instalments and send proof of payment via WhatsApp. Your request is subject to availability and a final quote.</p>' : ""}
- <label class="check"><input type="checkbox" name="consent" required><span>I agree to the <a href="./terms/" target="_blank">terms</a> and acknowledge the <a href="./privacy/" target="_blank">privacy notice</a>.</span></label></div>
+ <label class="check"><input type="checkbox" name="consent" required><span>I agree to the <a href="./terms/" target="_blank">terms</a> and acknowledge the <a href="./privacy/" target="_blank">privacy notice</a>.</span></label>
+ ${trip ? '<div data-verification></div><small data-progress role="status">Loading security verification…</small>' : ""}</div>
  <div class="dock">${trip ? '<div class="row">Estimated total <b aria-live="polite" id="total"></b></div>' : ""}${submit(trip ? "Submit booking request" : "Request quotation")}</div></form>`,
   );
   const form = $("#request"),
@@ -120,6 +199,7 @@ export function booking(kind, p, initial = 2, month = "", refresh) {
       e.back.required = !e.back.disabled;
       e.back.min = e.date.value + "T" + e.time.value;
     };
+  const verification = trip ? protectBooking(form) : null;
   bind(form, async (data) => {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email) || data.email.length>160) throw Error("Enter a valid email address.");
     if (data.mobile.replace(/\D/g, "").length < 8)
@@ -128,6 +208,7 @@ export function booking(kind, p, initial = 2, month = "", refresh) {
       throw Error("Return must follow collection.");
     if (trip && !upcoming(p).includes(data.date))
       throw Error("Select a listed departure.");
+    if (trip) data["cf-turnstile-response"] = verification.take();
     let result;
     try {
       result = await send({
@@ -139,6 +220,7 @@ export function booking(kind, p, initial = 2, month = "", refresh) {
       submission,
       });
     } catch (err) {
+      verification?.retry();
       if (form.isConnected) {
         const link=form.querySelector(".backup") || document.createElement("a");
         link.className="backup";
@@ -150,6 +232,7 @@ export function booking(kind, p, initial = 2, month = "", refresh) {
       }
       throw err;
     }
+    verification?.close();
     if (!dialog.open || !form.isConnected) return;
     if (trip && !refresh) {
       const name = data.name.trim().split(/\s+/)[0];

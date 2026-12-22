@@ -6,7 +6,7 @@ export const business = {
   phone: "27799138831",
 };
 export const paths = {
-  "booking/create": "/webhook/adt-booking",
+  "booking/create": "https://adt-secure-api.abmaphumulo20.workers.dev/api/booking",
   "transport/create": "/webhook/adt-transport",
   "enquiry/create": "/webhook/adt-enquiry",
   sniffer: "/webhook/adt-sniffer",
