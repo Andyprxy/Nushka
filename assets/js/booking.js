@@ -1,4 +1,4 @@
-import { dateSelect, upcoming, range } from "./schedule.js?v=adt31";
+import { dateSelect, upcoming, range, duration } from "./schedule.js?v=adt32";
 import {
   field as f,
   drawer,
@@ -12,10 +12,10 @@ import {
   money,
   esc,
   today,
-} from "./ui.js?v=adt31";
-import { price } from "./pricing.js?v=adt31";
-import { business } from "./config.js?v=adt31";
-import { send } from "./api.js?v=adt31";
+} from "./ui.js?v=adt32";
+import { price } from "./pricing.js?v=adt32";
+import { business, packages } from "./config.js?v=adt32";
+import { send } from "./api.js?v=adt32";
 // Public widget key only. The Worker verifies the token and authenticates to n8n.
 let scriptReady;
 function loadTurnstile() {
@@ -94,27 +94,39 @@ function protectBooking(form, action) {
   };
 }
 
-export function breakdown(p, count, rooms, q) {
+export function breakdown(p, count, rooms, q, children = 0) {
   const line = (a, b) =>
     `<div class="row"><span>${a}</span><strong>${money(b)}</strong></div>`;
+  const adults = count - children;
   return (
-    line(money(p.price) + " × " + count, q.base) +
-    line("Group discount", q.discount ? -q.discount : 0) +
-    line(
-      rooms +
-        " private room" +
-        (rooms === 1 ? "" : "s") +
-        " × " +
-        p.nights +
-        " nights",
-      q.extra,
-    ) +
+    (adults ? line(money(p.price) + (p.childPrice ? " adult fare" : " per person") + " × " + adults, adults*p.price) : "") +
+    (children ? line(money(p.childPrice) + " child fare × " + children, children*p.childPrice) : "") +
+    (q.discount ? line("Group discount", -q.discount) : "") +
+    (rooms ? line(rooms + (rooms === 1 ? " private room" : " private rooms") + " × " + duration(p), q.extra) : "") +
     line("Total", q.total) +
-    (q.deposit === null
-      ? "Deposit to be quoted"
-      : line("Deposit · " + money(p.deposit) + " per person", q.deposit) +
-        line("After deposit", q.total - q.deposit))
+    (q.deposit == null ? "Deposit to be quoted" :
+      line("Deposit · " + money(p.deposit) + " per person", q.deposit) +
+      line("After deposit", q.total - q.deposit))
   );
+}
+function tripSummary(p) {
+  return `<div class="cover">${pic(p.image, true, false, "500px")}<div><small>${esc(p.country)} · ${duration(p)}</small><h3>${esc(p.name)}</h3></div></div>
+    <details class="tripSummary"><summary>What’s included</summary><p>${esc(p.transport)}. ${esc(p.includes)}. ${esc(p.excludes)}</p></details>`;
+}
+function tripFields(p, count, month) {
+  const plans = p.family === "bushfire" ? packages.filter(item => item.family === p.family && item.published && upcoming(item).length) : [];
+  return `<div id="tripSummary">${tripSummary(p)}</div>
+    ${plans.length ? `<label>Festival package<select name="tier">${plans.map(t=>`<option value="${t.id}" ${p.id===t.id?"selected":""}>${esc(t.variant)} · ${money(t.price)}</option>`).join("")}</select></label>` : ""}
+    ${dateSelect(p,month)}
+    <div class="two">
+      <div class="counter">${count}${btn(i("minus"), "less", "minus")}${btn(i("plus"), "more", "plus")}</div>
+      ${p.childPrice ? f("children","Children in group","number",0,"min=0 required") : ""}
+      ${p.supplement ? f("stay", "Accommodation", ["Twin sharing", "Double sharing", "Flexible"]) + f("rooms", "Private rooms", "number", 0, "required min=0") : ""}
+      ${p.pickups ? `<label>Pickup point<select name="pickup" required><option value="">Choose your stop</option>${p.pickups.map(v=>`<option>${esc(v)}</option>`).join("")}</select></label>` : ""}
+    </div>
+    ${p.childPrice ? `<p>Include children in the traveller total. Adults ${money(p.price)} · Children ${money(p.childPrice)}.</p>` : ""}
+    ${p.note ? `<p>${esc(p.note)}</p>` : ""}
+    ${p.discount ? `<p>${p.id.startsWith("new-year") ? "Confirm the New Year rate and deposit with the desk. " : ""}${p.discount}% off the base for ${p.threshold}+ travellers. Private rooms add ${money(p.supplement)} per night, subject to availability.</p>` : ""}`;
 }
 export function booking(kind, p, initial = 2, month = "", refresh) {
   const trip = kind === "booking",
@@ -124,22 +136,18 @@ export function booking(kind, p, initial = 2, month = "", refresh) {
   const submission = crypto.randomUUID();
   const count = f(
     "count",
-    ride ? "Passengers" : "Travellers",
+    ride ? "Passengers" : p?.childPrice ? "Total travellers" : "Travellers",
     "number",
     initial,
     "required min=1 max=999",
   );
   const title = trip
-    ? "Request a booking"
+    ? refresh ? "New booking" : "Request a booking"
     : ride
       ? "Transport quotation"
       : "Plan a custom trip";
   const details = trip
-    ? `<div class="cover">${pic(p.image, true)}<div><small>${esc(p.country)} · ${p.nights} nights</small><h3>${esc(p.name)}</h3></div></div>
- <p>${esc(p.transport)}. ${esc(p.includes)}. ${esc(p.excludes)}</p>
- ${dateSelect(p, month)}<div class="two"><div class="counter">${count}${btn(i("minus"), "less", "minus")}${btn(i("plus"), "more", "plus")}</div>
- ${f("stay", "Accommodation", ["Twin sharing", "Double sharing", "Flexible"])}${f("rooms", "Private rooms", "number", 0, "required min=0")}</div>
- <p>${p.id.startsWith("new-year") ? "The New Year estimate uses standard per-person rates and deposits. Confirm these terms before paying. " : ""}${p.discount}% off the base for ${p.threshold}+ travellers. Private rooms add ${money(p.supplement)} per night. Room allocation and discount order subject to confirmation.</p>`
+    ? tripFields(p, count, month)
     : ride
       ? f("from", "Collection location","text","","required maxlength=120") +
         f("destination", "Destination","text","","required maxlength=120") +
@@ -160,23 +168,33 @@ export function booking(kind, p, initial = 2, month = "", refresh) {
     `<form id="request" method="post" data-kind="${kind}"><div class="scroll">${details}
  ${ride ? '<p class="waNotice">Your details will open in WhatsApp. Review the quote request and tap Send to share it with our travel desk.</p>' : ""}
  <h3>Contact details</h3>${f("name", "Full name", "text", "", "required minlength=2 maxlength=100 autocomplete=name")}<div class="two">${f("mobile", "Mobile number", "tel", "", 'required pattern="[+]?[0-9 ]{8,18}" autocomplete=tel')}${f("email", "Email address", "email", "", "required autocomplete=email")}</div>
- ${f("notes", "Special requests (optional)", "text", "", "maxlength=600")}
- ${trip ? '<h3>Estimated price</h3><div id="bill"></div><p>Pay the balance in monthly instalments and send proof of payment via WhatsApp. Your request is subject to availability and a final quote.</p>' : ""}
- <label class="check"><input type="checkbox" name="consent" required><span>I agree to the <a href="./terms/" target="_blank">terms</a> and acknowledge the <a href="./privacy/" target="_blank">privacy notice</a>.</span></label>
+ ${f("notes", "Special requests (optional)", "text", "", trip && p.pickups ? "maxlength=500" : "maxlength=600")}
+ ${trip ? `<h3>Estimated price</h3><div id="bill"></div><p>${p.nonRefundable ? "The advertised deposit is non-refundable, subject to your statutory rights. " : ""}Wait for the desk to confirm availability and the final quote before paying.</p>` : ""}
+ <label class="check"><input type="checkbox" name="consent" required><span>${refresh ? "The traveller has authorised this request and agrees to the" : "I agree to the"} <a href="./terms/" target="_blank">terms</a> and ${refresh ? 'acknowledges' : 'acknowledge'} the <a href="./privacy/" target="_blank">privacy notice</a>.</span></label>
  ${!ride ? '<div data-verification></div><small data-progress role="status">Loading security verification…</small>' : ""}</div>
- <div class="dock">${trip ? '<div class="row">Estimated total <b aria-live="polite" id="total"></b></div>' : ""}${submit(ride ? "Continue to WhatsApp" : trip ? "Submit booking request" : "Request custom booking")}</div></form>`,
+ <div class="dock">${trip ? '<div class="row estimate"><div>Deposit <strong id="deposit"></strong></div><div>Estimated total <b aria-live="polite" id="total"></b></div></div>' : ""}${submit(ride ? "Continue to WhatsApp" : trip ? refresh ? "Create booking" : "Submit booking request" : "Request custom booking")}</div></form>`,
   );
   const form = $("#request"),
     e = form.elements;
   if (trip) {
     const update = () => {
-      e.rooms.max = e.count.value;
+      if (e.tier && e.tier.value !== p.id) {
+        p = packages.find(item => item.id === e.tier.value);
+        $("#tripSummary").innerHTML = tripSummary(p);
+        form.dispatchEvent(new CustomEvent("trip-change",{detail:p}));
+      }
+      if (e.rooms) e.rooms.max = e.count.value;
+      if (e.children) e.children.max = Math.max(0, +e.count.value);
       try {
-        const q = price(p, +e.count.value, +e.rooms.value);
-        $("#bill").innerHTML = breakdown(p, +e.count.value, +e.rooms.value, q);
+        const rooms = Number(e.rooms?.value || 0);
+        const children = Number(e.children?.value || 0);
+        const q = price(p, +e.count.value, rooms, children);
+        $("#deposit").textContent = money(q.deposit);
+        $("#bill").innerHTML = breakdown(p, +e.count.value, rooms, q, children);
         $("#total").textContent = money(q.total);
       } catch {
-        $("#bill").textContent = "Check room and guest counts";
+        $("#bill").textContent = "Check your traveller and room counts.";
+        $("#deposit").textContent = "—";
         $("#total").textContent = "—";
       }
     };
@@ -192,6 +210,7 @@ export function booking(kind, p, initial = 2, month = "", refresh) {
       };
     }
     form.oninput = update;
+    form.onchange = update;
     update();
   }
   if (ride)
@@ -202,6 +221,7 @@ export function booking(kind, p, initial = 2, month = "", refresh) {
     };
   const verification = ride ? null : protectBooking(form, trip ? "booking" : "custom_trip");
   bind(form, async (data) => {
+    if (data.name.length < 2) throw Error("Enter your full name.");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email) || data.email.length>160) throw Error("Enter a valid email address.");
     if (data.mobile.replace(/\D/g, "").length < 8)
       throw Error("Enter a valid mobile number.");
@@ -232,6 +252,21 @@ export function booking(kind, p, initial = 2, month = "", refresh) {
       link.click();
       return;
     }
+    if (trip) {
+      if (p.pickups && !p.pickups.includes(data.pickup)) throw Error("Select a listed pickup point.");
+      data.rooms = Number(data.rooms || 0);
+      data.stay ||= "Flexible";
+      if (p.childPrice) data.children = Number(data.children);
+      price(p, +data.count, data.rooms, data.children);
+      delete data.tier;
+      // Keep selections readable in existing booking sheets, including older gateway versions.
+      const notes = [
+        p.childPrice ? `Adults: ${+data.count - data.children}, children: ${data.children}` : "",
+        data.pickup ? "Pickup: " + data.pickup : "",
+        data.notes
+      ].filter(Boolean).join(" | ");
+      data.notes = notes;
+    }
     data["cf-turnstile-response"] = verification.take();
     let result;
     try {
@@ -257,6 +292,7 @@ export function booking(kind, p, initial = 2, month = "", refresh) {
       throw err;
     }
     verification?.close();
+    if (refresh) void refresh();
     if (!dialog.open || !form.isConnected) return;
     if (!trip) {
       drawer("Custom booking received", `
@@ -294,13 +330,12 @@ export function booking(kind, p, initial = 2, month = "", refresh) {
       return;
     }
     drawer(
-      "Request received",
-      `<div class="scroll"><h3>${esc(result.ref)}</h3><p>Our travel desk will review your request. Keep this reference for follow-up. Your trip is subject to confirmation.</p>${refresh ? btn("Refresh bookings", "done", "primary") : `<a class="blue" href="https://wa.me/${business.phone}?text=${encodeURIComponent("Hello Afrika Dzonga, please check my request " + result.ref)}" target="_blank" rel="noopener">Follow up on WhatsApp</a>` }</div>`,
+      "Booking saved",
+      `<div class="scroll booked"><h3>${esc(data.name)}</h3><p>${esc(p.name)} · ${range(data.date,p.nights)}</p>
+       <div class="bookingCode"><div>Booking reference<strong>${esc(result.ref)}</strong></div></div>
+       <p>The request has been recorded. Check availability and the deposit before confirming the booking.</p>
+       <button class="primary" id="finishStaff">Done</button></div>`,
     );
-    if (refresh)
-      $("[data-act=done]").onclick = () => {
-        dialog.close();
-        refresh();
-      };
+    $("#finishStaff").onclick = () => dialog.close();
   });
 }

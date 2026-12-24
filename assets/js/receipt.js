@@ -1,7 +1,7 @@
-import { $, esc, btn, logo, money } from "./ui.js?v=adt31";
-import { business as co } from "./config.js?v=adt31";
-import { range } from "./schedule.js?v=adt31";
-import { paid } from "./pricing.js?v=adt31";
+import { $, esc, btn, logo, money } from "./ui.js?v=adt32";
+import { business as co } from "./config.js?v=adt32";
+import { range } from "./schedule.js?v=adt32";
+import { paid } from "./pricing.js?v=adt32";
 
 export function receiptData(doc, date) {
   const { b, reference } = doc;
@@ -79,10 +79,18 @@ async function pdfFile(r) {
     return new Uint8Array(await res.arrayBuffer());
   };
   resources ??= Promise.all([
-    import("./jspdf.js?v=adt31"),
+    import("./jspdf.js?v=adt32"),
     load("fonts/DMSans_400Regular.ttf"),
     load("fonts/DMSans_700Bold.ttf"),
-    load("images/logo.png"),
+    load("images/logo.webp").then(async bytes => {
+      const img = await createImageBitmap(new Blob([bytes], {type:"image/webp"}));
+      const canvas = document.createElement("canvas");
+      canvas.width = img.width;
+      canvas.height = img.height;
+      canvas.getContext("2d").drawImage(img,0,0);
+      img.close();
+      return canvas;
+    }),
   ]).catch((e) => {
     resources = null;
     throw e;

@@ -1,8 +1,8 @@
-import {renderTravellers} from "./travellers.js?v=adt31";
-import { mode } from "./config.js?v=adt31";
-import { bootstrap, syncEntry, read, active, customer } from "./store.js?v=adt31";
-import { upcoming, range } from "./schedule.js?v=adt31";
-import { sitePath } from "./site-path.js?v=adt31";
+import {renderTravellers} from "./travellers.js?v=adt32";
+import { mode } from "./config.js?v=adt32";
+import { bootstrap, syncEntry, read, active, customer } from "./store.js?v=adt32";
+import { upcoming, range } from "./schedule.js?v=adt32";
+import { sitePath } from "./site-path.js?v=adt32";
 import {
   $,
   esc,
@@ -18,11 +18,11 @@ import {
   today,
   logo,
 
-} from "./ui.js?v=adt31";
-import { paid, due, paymentStatus } from "./pricing.js?v=adt31";
-import { booking } from "./booking.js?v=adt31";
-import { prepare, showDocument, openReceipt } from "./documents.js?v=adt31";
-import { summary, manifest, progress } from "./reports.js?v=adt31";
+} from "./ui.js?v=adt32";
+import { paid, due, paymentStatus } from "./pricing.js?v=adt32";
+import { booking } from "./booking.js?v=adt32";
+import { prepare, showDocument, openReceipt } from "./documents.js?v=adt32";
+import { summary, manifest, progress } from "./reports.js?v=adt32";
 start();
 function start() {
   const pages = {
@@ -725,26 +725,17 @@ function start() {
         throw Error(
           "Publish a package with a deposit and upcoming departure first.",
         );
-      if (op === "new")
-        edit(
-          "New booking",
-          f(
-            "trip",
-            "Select package",
-            db.packages
-              .filter((p) => p.published && p.deposit && upcoming(p).length)
-              .map((p) => p.name),
-          ),
-          (d) =>
-            booking(
-              "booking",
-              db.packages.find((p) => p.name === d.trip),
-              2,
-              "",
-              connect,
-            ),
-          "Continue",
-        );
+      if (op === "new") {
+        const choices = db.packages
+          .filter(p => p.published && p.deposit && upcoming(p).length)
+          .sort((a,b) => a.country.localeCompare(b.country) || a.price - b.price);
+        const countries = [...new Set(choices.map(p => p.country))];
+        edit("New booking",
+          `<label>Package<select name="trip" required><option value="">Choose a package</option>
+          ${countries.map(country=>`<optgroup label="${esc(country)}">${choices.filter(p=>p.country===country).map(p=>`<option value="${esc(p.id)}">${esc(p.name)} · ${money(p.price)}</option>`).join("")}</optgroup>`).join("")}</select></label>`,
+          d => booking("booking", choices.find(p => p.id === d.trip), 2, "", connect),
+          "Continue");
+      }
       if (op === "record") customerRecord(key);
       if (op === "pick") choose(key);
       if (op === "pay") {

@@ -1,3 +1,4 @@
+import { additions } from "./trips.js?v=adt32";
 export const mode = "production",
   base = "https://engine.automania.cloud";
 export const business = {
@@ -39,6 +40,7 @@ const weekends = [
 ].map((d) => "2027-" + d);
 const standard = {
   country: "Mozambique",
+  theme: "Beach",
   year: 2027,
   threshold: 10,
   discount: 5,
@@ -52,9 +54,11 @@ const standard = {
     "Lunch, dinner, drinks and optional activities are at your own cost.",
 };
 export const packages = [
+  ...additions,
   {
     ...standard,
     id: "maputo-ponta",
+    places: ["Maputo", "Ponta D’Ouro"],
     name: "Maputo & Ponta D’Ouro",
     image: "ponta",
     price: 385000,
@@ -66,6 +70,7 @@ export const packages = [
   {
     ...standard,
     id: "mozambique-trio",
+    places: ["Maputo","Bilene","Ponta D’Ouro"],
     name: "Maputo, Bilene & Ponta D’Ouro",
     image: "coast",
     price: 550000,
@@ -77,6 +82,7 @@ export const packages = [
   {
     ...standard,
     id: "maputo-bilene",
+    places: ["Maputo","Bilene"],
     name: "Maputo & Bilene",
     image: "bilene",
     price: 485000,
@@ -91,6 +97,7 @@ export const packages = [
   {
     ...standard,
     id: "new-year-bilene",
+    places: ["Maputo","Bilene"],
     name: "New Year in Maputo & Bilene",
     image: "bilene",
     year: 2026,
@@ -107,6 +114,7 @@ export const packages = [
   {
     ...standard,
     id: "new-year-ponta",
+    places: ["Maputo","Ponta D’Ouro","Macaneta"],
     name: "New Year in Maputo & Ponta D’Ouro",
     image: "ponta",
     year: 2026,

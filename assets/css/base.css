@@ -395,3 +395,22 @@ form[aria-busy] button.primary:after{content:"";width:1em;height:1em;border:2px 
   #request .scroll{overflow:visible}
   #request .dock{position:static}
 }
+#request .estimate {font-size:13px;color:#4c627a;align-items:end}
+.estimate div:last-child {text-align:right}
+.estimate strong,.estimate b {display:block;font-size:20px;color:var(--navy);line-height:1.25}
+#request .estimate b {color:var(--blue)}
+#request .tripSummary {border-bottom:1px solid var(--line);padding:14px 0}
+#request .tripSummary summary {cursor:pointer;font-weight:bold;font-size:14px;color:var(--blue)}
+#request .tripSummary p {margin-bottom:2px}
+#request #bill {background:#f3f7fc;border-radius:12px;padding:8px 16px}
+#request .cover div {background:linear-gradient(transparent,#00152eff)}
+#request .cover h3 {margin:2px 0}
+#request .counter input {padding-inline:42px}
+#request .counter {min-width:130px}
+#request .two:has(.counter:only-child){grid-template-columns:1fr}
+#request [data-progress]{text-transform:none;letter-spacing:0}
+@media(max-width:550px){#request .two:has([name=children]){grid-template-columns:1fr 1fr;gap:8px}}
+.cover img[src$="snowday.webp"] {object-position:center 17%}
+#request .two label:has([name=pickup]) {grid-column:1/-1}
+#request .two:has([name=pickup]):not(:has([name=children])) {grid-template-columns:1fr}
+#request .two label:has([name=rooms]) {grid-column:1/-1}

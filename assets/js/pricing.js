@@ -1,15 +1,17 @@
-export function price(p, count, rooms) {
+export function price(p, count, rooms = 0, children = 0) {
   if (
     !Number.isInteger(count) ||
     count < 1 ||
     count > 999 ||
     !Number.isInteger(rooms) ||
     rooms < 0 ||
-    rooms > count
+    rooms > count || (rooms > 0 && !p.supplement) ||
+    !Number.isInteger(children) || children < 0 || children > count ||
+    (children > 0 && !p.childPrice)
   )
-    throw Error("Check traveller and private room counts.");
-  const base = count * p.price,
-    discount = count >= p.threshold ? Math.round((base * p.discount) / 100) : 0,
+    throw Error("Check traveller numbers and room options.");
+  const base = (count - children) * p.price + children * (p.childPrice || 0),
+    discount = p.discount && count >= p.threshold ? Math.round((base * p.discount) / 100) : 0,
     extra = rooms * p.nights * p.supplement,
     total = base - discount + extra,
     deposit = p.deposit == null ? null : p.deposit * count;

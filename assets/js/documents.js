@@ -1,4 +1,4 @@
-import { delivery, receiptData, receiptPaper } from "./receipt.js?v=adt31";
+import { delivery, receiptData, receiptPaper } from "./receipt.js?v=adt32";
 import {
   $,
   esc,
@@ -10,11 +10,11 @@ import {
   field as f,
   today,
   i,
-} from "./ui.js?v=adt31";
-import { business as co } from "./config.js?v=adt31";
-import { paid, due } from "./pricing.js?v=adt31";
-import { read, update } from "./store.js?v=adt31";
-import { range } from "./schedule.js?v=adt31";
+} from "./ui.js?v=adt32";
+import { business as co } from "./config.js?v=adt32";
+import { paid, due } from "./pricing.js?v=adt32";
+import { read, update } from "./store.js?v=adt32";
+import { range, duration } from "./schedule.js?v=adt32";
 
 const number = (db, type) =>
   (type === "Invoice" ? "INV" : type === "Statement" ? "STM" : "REC") +
@@ -78,7 +78,7 @@ function paper(doc) {
     return `<section class="sheet statement">
  <div class="paperhead row"><div class="row">${logo}<div><strong>${co.name}</strong><br>${co.email}<br>011 528 8073 · WhatsApp 079 913 8831</div></div><div class="doctype">Statement<sub>${esc(no)}</sub></div></div>
  <div class="billinfo"><div><small>Customer</small><strong>${esc(b.name)}</strong><br>${esc(b.email)}<br>${esc(b.mobile)}</div><div><small>Payment statement</small>Booking reference <b>${esc(b.ref)}</b><br>As of ${date(at)}<br>South African rand (ZAR)</div></div>
- <div class="bookline"><strong>${esc(b.p.name)}</strong><br>${range(b.date, b.p.nights)} · ${b.count} traveller${b.count === 1 ? "" : "s"} · ${b.p.nights} nights</div>
+ <div class="bookline"><strong>${esc(b.p.name)}</strong><br>${range(b.date, b.p.nights)} · ${b.count} traveller${b.count === 1 ? "" : "s"} · ${duration(b.p)}</div>
  ${line("Opening booking total", b.total, "boldline")}
  <div class="entry head"><span>Date</span><span>Reference / method</span><span>Payment</span><span>Refund</span><span>Balance</span></div>
  ${entries || "No payments recorded."}
@@ -93,7 +93,7 @@ function paper(doc) {
  <div class="paperhead row"><div class="row">${logo}<div><strong>${co.name}</strong><br>${co.email}<br>011 528 8073 · WhatsApp 079 913 8831</div></div><div class="doctype">${type}<sub>${esc(no)}</sub></div></div>
  <div class="billinfo"><div><small>${heading}</small><strong>${esc(recipient)}</strong><br>${esc(email)}<br>${esc(mobile)}</div><div><small>${type} details</small>Booking reference <b>${esc(b.ref)}</b><br>Issued ${date(at)}<br>${invoice ? "Payment due " + (deadline?date(deadline):"as agreed") : "Payment reference " + esc(reference || "All recorded payments")}</div></div>
  <div class="row linehead"><span>Travel services</span> Amount (ZAR)</div>
- <div class="row service"><div><strong>${esc(description)}</strong><br>${range(b.date, b.p.nights)} · ${b.count} traveller${b.count === 1 ? "" : "s"} · ${b.p.nights} nights<br>${money(b.p.price)} × ${b.count}</div><b>${money(b.base)}</b></div>
+ <div class="row service"><div><strong>${esc(description)}</strong><br>${range(b.date, b.p.nights)} · ${b.count} traveller${b.count === 1 ? "" : "s"} · ${duration(b.p)}<br>${b.base === b.p.price * b.count ? money(b.p.price) + " × " + b.count : "Group fare"}</div><b>${money(b.base)}</b></div>
  ${b.discount ? line("Group discount (" + b.p.discount + "%)", -b.discount) : ""}
  ${b.extra ? line("Private rooms · " + b.rooms + " × " + b.p.nights + " nights", b.extra) : ""}
  <div class="totals">
@@ -153,7 +153,7 @@ export function openReceipt(ref, reference, render, channel) {
         date: t.tripDate ?? b.date,
         count: t.travellers ?? b.count,
         total: b.total,
-        p: { name: b.p.name, nights: b.p.nights },
+        p: { id: b.p.id, name: b.p.name, nights: b.p.nights },
         transactions: [
           {
             reference,

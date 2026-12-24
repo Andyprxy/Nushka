@@ -1,4 +1,4 @@
-import { paths, base, packages } from "./config.js?v=adt31";
+import { paths, base, packages } from "./config.js?v=adt32";
 
 export async function request(path, body, ref) {
 

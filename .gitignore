@@ -1,0 +1,14 @@
+# Local builds and developer files
+/dist/
+/node_modules/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+*.zip
+*.log
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+.wrangler/

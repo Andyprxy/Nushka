@@ -1,4 +1,13 @@
 const paths = {
+  beach: "M2 19q2-2 5 0t5 0q2-2 5 0t5 0M12 15l3-9M6 6q8-6 14 4L6 6M15 6l1-3",
+  snow: "M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3M4 11l4-1-1-4m10 12-1-4 4-1M4 13l4 1-1 4M17 6l-1 4 4 1",
+  desert: "M2 19 10 6l8 13H2m13-5 3-4 5 9h-5M7 11l3 1 2-2M19 3a2 2 0 1 0 .1 0",
+  festival: "M9 17V5l12-2v12M9 9l12-2M9 17a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0M21 15a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0",
+  filter: "M3 7h4m4 0h10M3 17h10m4 0h4M7 7a2 2 0 1 1 4 0 2 2 0 1 1-4 0m6 10a2 2 0 1 1 4 0 2 2 0 1 1-4 0",
+  expand: "M4 10V4h6M14 4h6v6m0 4v6h-6m-4 0H4v-6",
+  flight: "M3 11l7-1V4a2 2 0 0 1 4 0v6l7 1v3l-7-1v5l2 2v1H8v-1l2-2v-5l-7 1z",
+  van: "M3 17V6q0-2 2-2h11l5 7v6h-2M9 17h6M3 11h18M12 4v7M7 4v7M5 17a2 2 0 1 1 4 0 2 2 0 1 1-4 0M15 17a2 2 0 1 1 4 0 2 2 0 1 1-4 0M3 17h2",
+
   document: "M5 3h10l4 4v14H5zM14 3v5h5M9 12h6M9 16h6",
   arrow: "M4 12h16m-7-7 7 7-7 7",
   next: "M9 6l6 6-6 6",
@@ -38,7 +47,18 @@ export const money = (n) =>
       minimumFractionDigits: n % 100 ? 2 : 0,
     }),
   today = () => new Date(Date.now() + 7200000).toISOString().slice(0, 10);
+export const newPhotos = {
+  namibia: "Golden dunes meeting the Atlantic at Sandwich Harbour",
+  mauritius: "A catamaran on the turquoise lagoon at Le Morne",
+  afriski: "Chalets on a snowy hillside at Afriski",
+  snowday: "A traveller riding a snow tube in the Lesotho highlands",
+  snowcation: "A skier looking out over the Maluti Mountains",
+  durban: "A pier and palm-lined promenade on Durban’s Golden Mile",
+  bushfire: "An outdoor music festival at sunset in Eswatini",
+  walvis: "Flamingos in the lagoon at Walvis Bay",
+};
 export const photos = {
+  ...newPhotos,
   suncity: "Sun City resort in South Africa",
   zanzibar: "Boats off the white sands of Zanzibar",
   ponta: "Ponta d’Ouro coastline",
@@ -53,12 +73,18 @@ export const photos = {
   falls: "Victoria Falls at sunset",
   beach: "Palms above a sandy beach",
 };
-export const pic = (k, fast = false, mini = false) =>
-  Object.hasOwn(photos, k)
-    ? mini
-      ? `<img src="./assets/images/${k}-mini.webp" alt="" loading="lazy">`
-      : `<img src="./assets/images/${k}.webp" srcset="./assets/images/${k}-sm.webp ${k === "van" ? 600 : 620}w, ./assets/images/${k}.webp ${k === "van" ? 780 : ["road", "safari"].includes(k) ? 1500 : ["ponta","bilene","coast"].includes(k) ? 1600 : 1000}w${["ponta","bilene","coast"].includes(k) ? `, ./assets/images/${k}-4k.webp 3840w` : ""}" sizes="${fast ? "100vw" : "(max-width:760px) 100vw,40vw"}" alt="${photos[k]}" ${fast ? 'fetchpriority="high"' : 'loading="lazy"'}>`
-    : "";
+export function pic(k, fast = false, mini = false, sizes = "") {
+  if (!Object.hasOwn(photos, k)) return "";
+  const src = "./assets/images/" + k;
+  if (mini) return `<img src="${src}-mini.webp" alt="" loading="lazy" width="144">`;
+  const fresh = Object.hasOwn(newPhotos,k);
+  const large = ["ponta","bilene","coast"].includes(k);
+  const width = fresh ? 1536 : large ? 1600 : k === "van" ? 780 : ["road","safari"].includes(k) ? 1500 : 1000;
+  const sources = [src+"-sm.webp "+(k === "van" ? 600 : 620)+"w", src+".webp "+width+"w"];
+  if (fresh || large) sources.push(src+"-4k.webp 3840w");
+  const layout = sizes || (fast ? "100vw" : "(max-width:650px) 94vw, (max-width:980px) 46vw, 30vw");
+  return `<img src="${src}.webp" srcset="${sources.join(", ")}" sizes="${layout}" alt="${esc(photos[k])}" decoding="async" ${fast ? 'fetchpriority="high"' : 'loading="lazy"'}>`;
+}
 export const logo =
   '<img class="logo" src="./assets/images/logo.webp" alt="Afrika Dzonga Travel & Tours">';
 export const btn = (label, action, cls = "") =>

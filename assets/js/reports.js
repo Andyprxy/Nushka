@@ -1,6 +1,6 @@
-import { money, esc, i, today } from "./ui.js?v=adt31";
-import { paid, due } from "./pricing.js?v=adt31";
-import { active } from "./store.js?v=adt31";
+import { money, esc, i, today } from "./ui.js?v=adt32";
+import { paid, due } from "./pricing.js?v=adt32";
+import { active } from "./store.js?v=adt32";
 export const sum = (rows, f) => rows.reduce((total, row) => total + f(row), 0);
 export const pct = (amount, total) =>
   total ? Math.floor((amount * 1000) / total) / 10 : 0;

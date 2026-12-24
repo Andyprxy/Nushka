@@ -1,0 +1,30 @@
+name: Check website and bookings
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check catalogue, Worker and simulated booking submissions
+        run: |
+          node deployment/build-catalogue.mjs
+          git diff --exit-code -- deployment
+          node deployment/check-bookings.mjs
+      - name: Run the production build and check the published files
+        run: |
+          mkdir -p dist && cp -R index.html assets about admin contact custom-travel destinations experiences faq gallery packages privacy terms transport robots.txt sitemap.xml dist/
+          node deployment/check-site.mjs
