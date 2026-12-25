@@ -1,28 +1,20 @@
 # Booking integration and release guide
 
-Back up the current static deploy, ADT 01 workflow and booking Worker. Keep the staff portal and its APIs behind Cloudflare Access. Do not publish this folder as part of the static site.
+Back up the current static deploy, workflows, spreadsheet and booking Worker. Keep the staff portal and its APIs behind Cloudflare Access. Do not publish this folder as part of the static site.
 
 ## 1. Update the existing booking workflow
 
 Both customer and staff forms use the same POST endpoint at `https://adt-secure-api.abmaphumulo20.workers.dev/api/booking`. The Worker verifies the Turnstile token, action, hostname and allowed origin. It forwards package bookings to **ADT 01** at `https://engine.automania.cloud/webhook/adt-booking` with the existing encrypted header credential. The browser never receives this credential. Custom trips keep the separate ADT 03 enquiry workflow and transport continues to open WhatsApp.
 
-The supplied website archive did not include the live n8n workflows. Review the existing steps and mappings before publishing. The release includes a catalogue and an n8n pricing step. Keep the existing workflow’s persistence and payment logic.
+Use the four complete workflows in the separate private **ADT-Backend-Bushfire.zip** and follow its release guide. Keep the backend ZIP and its contents outside the repository. ADT 04 and 06 read the expanded catalogue, ADT 05 handles payments, and ADT 01 saves bookings. Verify the staff dashboard credential before publishing. Keep the combined transport export inactive.
 
-1. Keep the existing authenticated POST webhook, availability checks, booking reference generation, storage, notifications and response. Back up any separate package store. If it uses an allowlist, add the new IDs from **booking-catalogue.json**. The file lists all 15 offers with ISO departure dates and monetary values in ZAR cents. Maputo & Bilene remains available by enquiry only.
-2. Use **adt01-pricing.js** for the package lookup and calculation in a JavaScript Code node set to **Run Once for All Items**. Place the node after authenticated input validation, upstream of the write. The node accepts the Webhook node's JSON body or a flat request. Keep existing submission deduplication. If your workflow already calculates these fields, merge the equivalent rules into that step to avoid double calculation. Replace outdated hard-coded package, date, room, discount or minimum-night checks in the workflow.
-3. The node retains the original input and adds **$json.booking**. Map this object into the existing write step. It contains the request fields plus **p** (the package snapshot), **base**, **discount**, **extra**, **total** and **deposit** in cents. The booking deposit is the group deposit. The package snapshot deposit is per person. Keep **packageId**, **date**, **count**, **rooms**, **stay**, **notes**, **consent**, **submission**, **name**, **mobile** and **email**. Save optional **pickup** and **children**. The notes also include a readable summary for the desk. Keep user-entered values as raw text in Sheets.
-4. Check ADT 04 and the payment and history workflows for package allowlists. Preserve the saved snapshot, pricing, deposit, booking status, customer ID, transactions and net amounts when reading the booking back. Allow zero nights for the snow day. The road trip to Namibia uses five elapsed nights to calculate its return date. It lists four lodging nights. Staff requests carry the same kind, Turnstile action and confirmation checks as customer requests.
-5. Return a successful response only after persistence. Return the original submission UUID and a valid saved reference. On a retry with the same submission UUID, return the existing reference. Do not create a duplicate row. A valid example response is shown below.
-
-```json
-{"persisted":true,"submission":"4ef1925c-1e82-4579-a44b-65515671578d","ref":"AD 1234"}
-```
+The separate JavaScript file **adt01-pricing.js** is a pricing example for the local tests. The full ADT 01 workflow already includes these rules. Skip adding another pricing node. The expanded catalogue contains 15 options including the enquiry-only Maputo & Bilene trip.
 
 References in the existing ADT-2027-1234 format also work. Keep ADT 03 authenticated and retain its existing enquiry response mapping.
 
 ## 2. Deploy the existing Cloudflare booking gateway
 
-Publish **worker.js** as the full module of **adt-secure-api**. Keep encrypted secrets **X-ADT-API-Key** and **TURNSTILE_SECRET**. Use the same header credential for ADT 01 and ADT 03. Retain rate limits and Turnstile hostname settings. Only the public site key belongs in the frontend. The supplied Worker accepts the production domain with and without www. A local file or unauthorised preview origin cannot submit real requests.
+Compare the current **adt-secure-api** module with **worker.js**. If the Worker also serves other routes, retain them and merge the booking handler. Publish the updated gateway before the website. Keep encrypted secrets **X-ADT-API-Key** and **TURNSTILE_SECRET**. Use the same header credential for ADT 01 and ADT 03. Retain rate limits and Turnstile hostname settings. Only the public site key belongs in the frontend. The supplied Worker accepts the production domain with and without www. A local file or unauthorised preview origin cannot submit real requests.
 
 ## 3. Deploy the public site
 

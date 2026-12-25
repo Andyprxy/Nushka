@@ -1,7 +1,7 @@
-import { $, esc, btn, logo, money } from "./ui.js?v=adt32";
-import { business as co } from "./config.js?v=adt32";
-import { range } from "./schedule.js?v=adt32";
-import { paid } from "./pricing.js?v=adt32";
+import { $, esc, btn, logo, money } from "./ui.js?v=adt33";
+import { business as co } from "./config.js?v=adt33";
+import { range } from "./schedule.js?v=adt33";
+import { paid } from "./pricing.js?v=adt33";
 
 export function receiptData(doc, date) {
   const { b, reference } = doc;
@@ -79,7 +79,7 @@ async function pdfFile(r) {
     return new Uint8Array(await res.arrayBuffer());
   };
   resources ??= Promise.all([
-    import("./jspdf.js?v=adt32"),
+    import("./jspdf.js?v=adt33"),
     load("fonts/DMSans_400Regular.ttf"),
     load("fonts/DMSans_700Bold.ttf"),
     load("images/logo.webp").then(async bytes => {

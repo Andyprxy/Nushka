@@ -1,14 +1,14 @@
-import { $, pic, esc, photos, i, dialog, newPhotos } from "./ui.js?v=adt32";
-import { album } from "./album.js?v=adt32";
+import { $, pic, esc, photos, i, dialog, newPhotos } from "./ui.js?v=adt33";
+import { album } from "./album.js?v=adt33";
 
 const destinations = [
   ["namibia", "Desert meets ocean", "Namibia", "namibia-via-botswana"],
   ["afriski", "Afriski", "Lesotho", "lesotho-afriski"],
+  ["bushfire-camp", "MTN Bushfire campsite", "Eswatini", "bushfire-camping"],
   ["bushfire", "Festival evenings", "Eswatini", "bushfire-camping"],
   ["walvis", "Walvis Bay", "Namibia", "namibia-by-air"],
   ["mauritius", "Le Morne", "Mauritius", "mauritius-island-escape"],
   ["durban", "Golden Mile", "South Africa", "durban-vacation"],
-  ["bilene", "Bilene lagoon", "Mozambique", "maputo-bilene"],
   ["snowday", "A day in the snow", "Lesotho", "lesotho-snow-day"],
   ["ponta", "Ponta D’Ouro", "Mozambique", "maputo-ponta"],
   ["snowcation", "Maluti Mountains", "Lesotho", "lesotho-snowcation"],
@@ -53,7 +53,7 @@ export function startGallery() {
     const item = active[current];
     const href = item.slug ? "./packages/"+item.slug+"/" : item.file ? "./packages/" : "./custom-travel/?place="+encodeURIComponent(item.title);
     $("#displayPhoto").innerHTML = photo(item,true,true);
-    $("#photoDetails").innerHTML = `<div><small>${current+1} / ${active.length} &nbsp;·&nbsp; ${esc(item.group)}${Object.hasOwn(newPhotos,item.key)?" · AI illustration":""}</small>
+    $("#photoDetails").innerHTML = `<div><small>${current+1} / ${active.length} &nbsp;·&nbsp; ${esc(item.group)}${item.key==="bushfire-camp"?" · AI-retouched photo":Object.hasOwn(newPhotos,item.key)?" · AI illustration":""}</small>
       <h2>${esc(item.title)}</h2></div><a class="primary" href="${href}">${item.slug?"View trip":item.file?"Explore trips":"Plan a trip"} ${i("arrow")}</a>`;
   }
   grid.onclick = e => {

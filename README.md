@@ -10,7 +10,7 @@ Choose **Admin** beside WhatsApp in the top-right corner of any public page. It 
 
 1. Extract the archive. Merge **the contents of Nushka-main/** into the root of the existing checkout. Keep the existing Git history, unrelated files, DNS and hosting configuration. The file index.html should be beside assets/, packages/, gallery/, admin/, deployment/ and .nojekyll.
 2. The old assets/images/logo.png has been retired. If merging by copying files over an earlier checkout, remove that obsolete PNG. The site and receipt generator now use logo.webp.
-3. Follow [the booking release guide](deployment/README.md) before opening new packages for bookings. Update the existing ADT 01 package lookup and pricing, then publish the supplied Worker with its existing encrypted secrets. Public and staff requests both use the production booking gateway.
+3. This visual update uses the existing booking API. Keep the current Cloudflare Worker, secrets and n8n workflows in place. The deployment folder includes reference material for earlier installations. Do not redeploy the backend from this ZIP.
 4. Review the changes and merge into main. Keep the existing Git-connected Cloudflare build and deploy command. The included GitHub check validates the website and simulated bookings with read-only access. It does not publish the site or require any secrets.
 
 ## Current production build
@@ -32,7 +32,7 @@ The public site relies on the existing production domain and Cloudflare services
 
 ## Gallery
 
-The gallery includes 18 destination scenes, including eight new AI illustrations. Responsive WebP files include 3,840-pixel-wide versions upscaled from 1,536 × 1,024 originals. The separate gallry.zip exceeded the workspace transfer limit. Its original photos still need importing.
+The gallery includes 18 destination scenes. The Bilene image remains on the package pages. Both MTN Bushfire camping packages use the retouched campsite photograph. The lodge option retains the festival photograph. The original gallry.zip traveller album has not been imported.
 
 Open **deployment/Add-gallery-photos.html** locally in Chrome or Edge. Select the updated Nushka ZIP, followed by gallry.zip. Choose **Prepare photos**, check captions and permissions, then **Build GitHub ZIP** and download. This produces the same repository layout with a WebP album. Only publish approved photos. The tool runs on your device.
 

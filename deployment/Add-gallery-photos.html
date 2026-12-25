@@ -127,6 +127,7 @@ $("publish").onsubmit=async e=>{
     album.push({file,group,title,alt:title});
   }
   output.file("assets/js/album.js","export const album = "+JSON.stringify(album,null,2)+";\n");
+  output.file("README.md",(await site.file("README.md").async("string")).replace("The original gallry.zip traveller album has not been imported.",album.length+" additional traveller photos have been imported."));
   // Refresh module cache keys together so browsers load the new album.
   for(const path of Object.keys(output.files)){
     if(path.startsWith("deployment/")||!/\.(js|html)$/.test(path)||path.endsWith('jspdf.js')||path.endsWith('/album.js'))continue;

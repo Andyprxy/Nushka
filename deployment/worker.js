@@ -160,7 +160,7 @@ const packages = [
     "nights": 2,
     "family": "bushfire",
     "title": "MTN Bushfire Festival",
-    "image": "bushfire",
+    "image": "bushfire-camp",
     "dates": [
       "2027-05-28"
     ],
@@ -186,7 +186,7 @@ const packages = [
     "nights": 2,
     "family": "bushfire",
     "title": "MTN Bushfire Festival",
-    "image": "bushfire",
+    "image": "bushfire-camp",
     "dates": [
       "2027-05-28"
     ],

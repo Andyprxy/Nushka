@@ -1,4 +1,4 @@
-import { delivery, receiptData, receiptPaper } from "./receipt.js?v=adt32";
+import { delivery, receiptData, receiptPaper } from "./receipt.js?v=adt33";
 import {
   $,
   esc,
@@ -10,11 +10,11 @@ import {
   field as f,
   today,
   i,
-} from "./ui.js?v=adt32";
-import { business as co } from "./config.js?v=adt32";
-import { paid, due } from "./pricing.js?v=adt32";
-import { read, update } from "./store.js?v=adt32";
-import { range, duration } from "./schedule.js?v=adt32";
+} from "./ui.js?v=adt33";
+import { business as co } from "./config.js?v=adt33";
+import { paid, due } from "./pricing.js?v=adt33";
+import { read, update } from "./store.js?v=adt33";
+import { range, duration } from "./schedule.js?v=adt33";
 
 const number = (db, type) =>
   (type === "Invoice" ? "INV" : type === "Statement" ? "STM" : "REC") +

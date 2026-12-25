@@ -1,6 +1,6 @@
-import {esc, pic, today} from './ui.js?v=adt32';
-import {packages} from './config.js?v=adt32';
-import {active} from './store.js?v=adt32';
+import {esc, pic, today} from './ui.js?v=adt33';
+import {packages} from './config.js?v=adt33';
+import {active} from './store.js?v=adt33';
 
 const day=86400000;
 const fmt=(ms,opts)=>new Date(ms).toLocaleDateString('en-GB',{...opts,timeZone:'UTC'});

@@ -1,14 +1,14 @@
-import { cookies, partySize } from "./privacy.js?v=adt32";
-import { privacy, terms } from "./policies.js?v=adt32";
-import { range, upcoming, monthName, duration } from "./schedule.js?v=adt32";
-import { sitePath } from "./site-path.js?v=adt32";
-import { catalogue } from "./api.js?v=adt32";
-import { i, esc, btn, logo, field as f, pic, $, money } from "./ui.js?v=adt32";
-import { business as co } from "./config.js?v=adt32";
-import { booking } from "./booking.js?v=adt32";
+import { cookies, partySize } from "./privacy.js?v=adt33";
+import { privacy, terms } from "./policies.js?v=adt33";
+import { range, upcoming, monthName, duration } from "./schedule.js?v=adt33";
+import { sitePath } from "./site-path.js?v=adt33";
+import { catalogue } from "./api.js?v=adt33";
+import { i, esc, btn, logo, field as f, pic, $, money } from "./ui.js?v=adt33";
+import { business as co } from "./config.js?v=adt33";
+import { booking } from "./booking.js?v=adt33";
 const [, route, id] = sitePath.split("/"),
   q = new URLSearchParams(location.search);
-const albumPage = route === "gallery" ? await import("./gallery.js?v=adt32") : null;
+const albumPage = route === "gallery" ? await import("./gallery.js?v=adt33") : null;
 const nav = {
   "": "Home",
   packages: "Holiday Packages",
@@ -199,7 +199,7 @@ const places = section(
   "Explore by destination",
   tiles([
     ["ponta","Mozambique"], ["mauritius","Mauritius"], ["namibia","Namibia"],
-    ["afriski","Lesotho"], ["bushfire","Eswatini"], ["durban","South Africa"],
+    ["afriski","Lesotho"], ["bushfire-camp","Eswatini"], ["durban","South Africa"],
   ]),
 );
 const experiences = section(
@@ -385,6 +385,16 @@ if (!main.hasAttribute("role"))
        : `<div class="inside wrap"><a href="./">Home</a> / ${esc(nav[route] || route)}<h1>${esc(headings[route] || "Holiday packages")}</h1></div>` +
         (["terms","privacy"].includes(route) ? '<section class="wrap">' + pages[route] + '</section>' : pages[route]))
     : hero +
+      (list.some((p) => p.id.startsWith("new-year"))
+        ? section(
+            "December 2026 departures",
+            "New Year in Mozambique",
+            `<div class="season">${list
+              .filter((p) => p.id.startsWith("new-year"))
+              .map(trip)
+              .join("")}</div>`,
+          )
+        : "") +
       section(
         "Featured trips · 2027",
         "Holiday packages",
@@ -396,18 +406,8 @@ if (!main.hasAttribute("role"))
         ),
         `<a href="./packages/">View all packages ${i("arrow")}</a>`,
       ) +
-      (list.some((p) => p.id.startsWith("new-year"))
-        ? section(
-            "December 2026 departures",
-            "New Year in Mozambique",
-            `<div class="season">${list
-              .filter((p) => p.id.startsWith("new-year"))
-              .map(trip)
-              .join("")}</div>`,
-          )
-        : "") +
       places +
-      section("Travel gallery","Through the lens",`<div class="galleryTease">${["bushfire","walvis","mauritius"].map(k=>`<a href="./gallery/">${pic(k)}</a>`).join("")}</div>`,
+      section("Travel gallery","Through the lens",`<div class="galleryTease">${["bushfire-camp","walvis","mauritius"].map(k=>`<a href="./gallery/">${pic(k)}</a>`).join("")}</div>`,
         `<a href="./gallery/">Explore the gallery ${i("arrow")}</a>`) +
       experiences +
       why +

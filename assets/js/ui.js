@@ -54,6 +54,7 @@ export const newPhotos = {
   snowday: "A traveller riding a snow tube in the Lesotho highlands",
   snowcation: "A skier looking out over the Maluti Mountains",
   durban: "A pier and palm-lined promenade on Durban’s Golden Mile",
+  "bushfire-camp": "Rows of khaki tents on green grass at the MTN Bushfire campsite",
   bushfire: "An outdoor music festival at sunset in Eswatini",
   walvis: "Flamingos in the lagoon at Walvis Bay",
 };

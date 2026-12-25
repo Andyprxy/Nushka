@@ -67,13 +67,13 @@ export const additions = [
     highlight: "Hotel & airport transfers",
   },
   {
-    ...festival, id: "bushfire-camping", name: "MTN Bushfire · Tent only",
+    ...festival, image: "bushfire-camp", id: "bushfire-camping", name: "MTN Bushfire · Tent only",
     variant: "Tent without ticket", price: 599900, highlight: "Bring your own festival ticket",
     includes: "Two nights in a tent, daily breakfast, one dinner and an Eswatini cultural tour",
     excludes: "Festival tickets are excluded. Arrange your own admission.",
   },
   {
-    ...festival, id: "bushfire-tent-ticket", name: "MTN Bushfire · Tent + ticket",
+    ...festival, image: "bushfire-camp", id: "bushfire-tent-ticket", name: "MTN Bushfire · Tent + ticket",
     variant: "Tent + Main Arena ticket", price: 800000, highlight: "Main Arena ticket included",
     includes: festivalStay + ", two nights in a tent and a Main Arena festival ticket",
   },

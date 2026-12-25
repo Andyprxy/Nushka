@@ -1,4 +1,4 @@
-import { additions } from "./trips.js?v=adt32";
+import { additions } from "./trips.js?v=adt33";
 export const mode = "production",
   base = "https://engine.automania.cloud";
 export const business = {

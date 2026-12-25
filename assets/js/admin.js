@@ -1,8 +1,8 @@
-import {renderTravellers} from "./travellers.js?v=adt32";
-import { mode } from "./config.js?v=adt32";
-import { bootstrap, syncEntry, read, active, customer } from "./store.js?v=adt32";
-import { upcoming, range } from "./schedule.js?v=adt32";
-import { sitePath } from "./site-path.js?v=adt32";
+import {renderTravellers} from "./travellers.js?v=adt33";
+import { mode } from "./config.js?v=adt33";
+import { bootstrap, syncEntry, read, active, customer } from "./store.js?v=adt33";
+import { upcoming, range } from "./schedule.js?v=adt33";
+import { sitePath } from "./site-path.js?v=adt33";
 import {
   $,
   esc,
@@ -18,11 +18,11 @@ import {
   today,
   logo,
 
-} from "./ui.js?v=adt32";
-import { paid, due, paymentStatus } from "./pricing.js?v=adt32";
-import { booking } from "./booking.js?v=adt32";
-import { prepare, showDocument, openReceipt } from "./documents.js?v=adt32";
-import { summary, manifest, progress } from "./reports.js?v=adt32";
+} from "./ui.js?v=adt33";
+import { paid, due, paymentStatus } from "./pricing.js?v=adt33";
+import { booking } from "./booking.js?v=adt33";
+import { prepare, showDocument, openReceipt } from "./documents.js?v=adt33";
+import { summary, manifest, progress } from "./reports.js?v=adt33";
 start();
 function start() {
   const pages = {

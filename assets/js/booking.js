@@ -1,4 +1,4 @@
-import { dateSelect, upcoming, range, duration } from "./schedule.js?v=adt32";
+import { dateSelect, upcoming, range, duration } from "./schedule.js?v=adt33";
 import {
   field as f,
   drawer,
@@ -12,10 +12,10 @@ import {
   money,
   esc,
   today,
-} from "./ui.js?v=adt32";
-import { price } from "./pricing.js?v=adt32";
-import { business, packages } from "./config.js?v=adt32";
-import { send } from "./api.js?v=adt32";
+} from "./ui.js?v=adt33";
+import { price } from "./pricing.js?v=adt33";
+import { business, packages } from "./config.js?v=adt33";
+import { send } from "./api.js?v=adt33";
 // Public widget key only. The Worker verifies the token and authenticates to n8n.
 let scriptReady;
 function loadTurnstile() {
